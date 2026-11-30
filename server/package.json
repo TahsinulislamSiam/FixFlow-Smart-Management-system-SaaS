@@ -9,7 +9,7 @@
     "start": "node --experimental-sqlite src/index.js",
     "seed": "node --experimental-sqlite src/seed.js",
     "reset": "node --experimental-sqlite src/seed.js --reset",
-    "test": "node --experimental-sqlite --test test"
+    "test": "node --experimental-sqlite --test \"test/*.test.js\""
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

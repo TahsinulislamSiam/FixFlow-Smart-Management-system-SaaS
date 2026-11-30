@@ -17,6 +17,7 @@ export function RegisterPage() {
     name: '',
     email: '',
     password: '',
+    confirm: '',
     role: 'REQUESTER',
     department: '',
     zone: '',
@@ -25,6 +26,7 @@ export function RegisterPage() {
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [emailTaken, setEmailTaken] = useState(null);
 
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
 
@@ -36,12 +38,27 @@ export function RegisterPage() {
 
   const submit = async (event) => {
     event.preventDefault();
-    setLoading(true);
     setErrors({});
     setMessage(null);
+
+    // Catch the two mistakes that make a brand-new account impossible to sign in
+    // with later: a mistyped password and a password under the 8-char minimum.
+    if (form.password.length < 8) {
+      setErrors({ password: 'Use at least 8 characters.' });
+      setMessage('Please check the highlighted fields.');
+      return;
+    }
+    if (form.password !== form.confirm) {
+      setErrors({ confirm: 'Both passwords must match.' });
+      setMessage('Please check the highlighted fields.');
+      return;
+    }
+
+    setLoading(true);
     try {
+      const { confirm: _confirm, ...payload } = form;
       const user = await register({
-        ...form,
+        ...payload,
         department: form.department || null,
         zone: form.zone || null,
         skills: form.role === 'TECHNICIAN' ? form.skills : [],
@@ -52,6 +69,9 @@ export function RegisterPage() {
       if (caught instanceof ApiError) {
         setErrors(caught.details ?? {});
         setMessage(caught.message);
+        // The address already has an account: point at the sign-in form with the
+        // email filled in instead of leaving the user stuck on this page.
+        if (caught.status === 409) setEmailTaken(form.email.trim());
       } else {
         setMessage('Could not create your account.');
       }
@@ -70,23 +90,59 @@ export function RegisterPage() {
 
         <form className="mt-5 space-y-4" onSubmit={submit}>
           <Field label="Full name" required error={errors.name}>
-            <Input value={form.name} onChange={set('name')} placeholder="Alex Morgan" required invalid={Boolean(errors.name)} />
+            <Input
+              name="name"
+              autoComplete="name"
+              value={form.name}
+              onChange={set('name')}
+              placeholder="Alex Morgan"
+              required
+              invalid={Boolean(errors.name)}
+            />
           </Field>
 
           <Field label="Work email" required error={errors.email}>
-            <Input type="email" value={form.email} onChange={set('email')} placeholder="alex@company.com" required invalid={Boolean(errors.email)} />
-          </Field>
-
-          <Field label="Password" required error={errors.password} hint="At least 8 characters.">
             <Input
-              type="password"
-              value={form.password}
-              onChange={set('password')}
-              placeholder="••••••••"
+              type="email"
+              name="email"
+              autoComplete="email"
+              value={form.email}
+              onChange={set('email')}
+              placeholder="alex@company.com"
               required
-              invalid={Boolean(errors.password)}
+              invalid={Boolean(errors.email)}
             />
           </Field>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Password" required error={errors.password} hint="At least 8 characters.">
+              <Input
+                type="password"
+                name="new-password"
+                autoComplete="new-password"
+                value={form.password}
+                onChange={set('password')}
+                placeholder="••••••••"
+                minLength={8}
+                required
+                invalid={Boolean(errors.password)}
+              />
+            </Field>
+
+            <Field label="Repeat password" required error={errors.confirm}>
+              <Input
+                type="password"
+                name="confirm-password"
+                autoComplete="new-password"
+                value={form.confirm}
+                onChange={set('confirm')}
+                placeholder="••••••••"
+                minLength={8}
+                required
+                invalid={Boolean(errors.confirm)}
+              />
+            </Field>
+          </div>
 
           <Field label="I am joining as" error={errors.role}>
             <Select value={form.role} onChange={set('role')}>
@@ -128,7 +184,17 @@ export function RegisterPage() {
           <Checkbox label="I agree to the fair-use demo terms" defaultChecked />
 
           {message ? (
-            <p className="rounded-xl border border-danger-400/35 bg-danger-500/10 px-3 py-2 text-xs text-danger-400">{message}</p>
+            <p className="rounded-xl border border-danger-400/35 bg-danger-500/10 px-3 py-2 text-xs text-danger-400">
+              {message}
+              {emailTaken ? (
+                <>
+                  {' '}
+                  <Link to="/login" state={{ email: emailTaken }} className="font-semibold underline">
+                    Sign in with this email
+                  </Link>
+                </>
+              ) : null}
+            </p>
           ) : null}
 
           <Button type="submit" variant="primary" size="lg" className="w-full" loading={loading}>

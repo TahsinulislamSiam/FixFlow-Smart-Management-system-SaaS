@@ -404,6 +404,15 @@ service URL directly. No `VITE_API_URL` or CORS configuration is needed.
   API separately and set `VITE_API_URL` on Netlify (see **Deployment** above).
 - **Blank page after opening a ticket** — make sure you are on the latest code and hard-refresh
   (`Ctrl+Shift+R`); a stale dev-server hot-reload can cache a broken module.
+- **"Account created, but I can't sign in afterwards"** — check these in order:
+  1. `npm run reset` (and `npm run seed`) **wipe the users table**. Any account you registered
+     before a reset is gone — sign up again, or use a seeded demo persona.
+  2. On a hosted API, the SQLite file must live on a **persistent disk** (`DB_FILE=/var/data/fixflow.db`).
+     Without one, every restart/redeploy ships a fresh container and your account disappears.
+  3. Register and sign in against the **same API**. If `VITE_API_URL` changed between visits, the
+     account exists on the other host.
+  4. Emails are stored lowercased and trimmed, so casing and stray spaces are not the problem;
+     the password is matched exactly, spaces included.
 - **No demo data** — run `npm run reset` to rebuild the database.
 - **Node version error** — upgrade to Node ≥ 22.5 (`node:sqlite` requirement).
 

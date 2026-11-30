@@ -116,7 +116,24 @@ async function request(path, { method = 'GET', body, form, query, signal, raw = 
     throw new ApiError(message, response.status, json?.details ?? null);
   }
 
-  return raw ? response : (json?.data ?? json);
+  if (raw) return response;
+
+  // A 2xx with no JSON body means something else answered: a static host
+  // returning index.html, a proxy login page, a truncated response. Returning
+  // `null` here used to blow up later as "Cannot read properties of null", so
+  // say what actually went wrong instead.
+  if (json === null) {
+    throw new ApiError(
+      'The API returned an unexpected (non-JSON) response. Check that the app is pointing at the FixFlow API (VITE_API_URL).',
+      response.status,
+    );
+  }
+
+  const data = json?.data ?? json;
+  if (data === undefined || data === null) {
+    throw new ApiError('The API returned an empty response. Please try again.', response.status);
+  }
+  return data;
 }
 
 /** Like `request`, but keeps the pagination `meta` from the server envelope. */

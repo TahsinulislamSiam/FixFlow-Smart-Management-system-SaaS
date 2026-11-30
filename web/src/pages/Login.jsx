@@ -111,12 +111,16 @@ export function AuthLayout({ children }) {
 }
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, sessionEnded } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
 
-  const [email, setEmail] = useState('');
+  // `from` is where the app bounced the user from (e.g. /tickets/3),
+  // `email` is prefilled when registration finds the address already taken.
+  const redirectTo = location.state?.from ?? '/';
+
+  const [email, setEmail] = useState(location.state?.email ?? '');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -140,7 +144,7 @@ export function LoginPage() {
     try {
       const user = await login(credentials.email, credentials.password);
       toast.success(`Welcome back, ${user.name.split(' ')[0]}`, 'Signed in successfully.');
-      navigate(location.state?.from ?? '/', { replace: true });
+      navigate(redirectTo, { replace: true });
     } catch (caught) {
       const message = caught instanceof ApiError ? caught.message : 'Could not sign you in.';
       setError(message);
@@ -173,6 +177,12 @@ export function LoginPage() {
         <p className="mt-1 text-xs text-ink-400">
           Use a demo persona below, or sign in with the account you registered.
         </p>
+
+        {sessionEnded ? (
+          <p className="mt-4 rounded-xl border border-warn-400/35 bg-warn-500/10 px-3 py-2 text-xs text-warn-400">
+            Your previous session has ended — please sign in again.
+          </p>
+        ) : null}
 
         <form className="mt-5 space-y-4" onSubmit={submit}>
           <Field label="Work email" required error={details?.email}>

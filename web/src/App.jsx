@@ -1,4 +1,4 @@
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth, RequireAuth } from './context/AuthContext.jsx';
 import { AppShell } from './components/AppShell.jsx';
 import { LoginPage } from './pages/Login.jsx';
@@ -34,8 +34,11 @@ function NotFoundPage() {
 /** Signed-in users don't need to see the auth screens again. */
 function PublicOnly({ children }) {
   const { isAuthenticated, status } = useAuth();
+  const location = useLocation();
   if (status === 'loading') return null;
-  if (isAuthenticated) return <Navigate to="/" replace />;
+  // Send the user back to the page that asked them to sign in (e.g. /tickets/3)
+  // instead of always dumping them on the dashboard.
+  if (isAuthenticated) return <Navigate to={location.state?.from ?? '/'} replace />;
   return children;
 }
 

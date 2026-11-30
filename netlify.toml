@@ -15,6 +15,16 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# API calls must never be answered with index.html. If VITE_API_URL is missing
+# or wrong, these requests would otherwise get a 200 HTML page and the client
+# would report a confusing "signed in but nothing works" failure. Answering 404
+# makes the misconfiguration loud and immediate.
+[[redirects]]
+  from = "/api/*"
+  to = "/index.html"
+  status = 404
+  force = true
+
 # SPA fallback: every non-file route serves index.html so client-side routing
 # (e.g. refreshing /tickets/2) works. API calls are absolute (VITE_API_URL),
 # so they never land here.
