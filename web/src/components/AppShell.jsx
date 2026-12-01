@@ -6,6 +6,7 @@ import { useRealtime } from '../context/RealtimeContext.jsx';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { NotificationPanel } from './NotificationPanel.jsx';
 import { ROLE_META } from '../lib/constants.js';
+import { homeForRole } from '../lib/portals.js';
 import { Avatar, Button, Dot, Pill } from './ui.jsx';
 import {
   BellIcon,
@@ -22,23 +23,33 @@ import {
 } from './icons.jsx';
 
 function useNavItems() {
-  const { isManager, isAdmin, isRequester } = useAuth();
+  const { isManager, isAdmin, isRequester, isTechnician, user } = useAuth();
   return useMemo(() => {
+    // Every post starts at its own home screen.
+    const home = homeForRole(user?.role);
+    const homeLabel = isAdmin
+      ? 'Workspace'
+      : isManager
+        ? 'Operations'
+        : isTechnician
+          ? 'My day'
+          : 'Dashboard';
+
     const items = [
-      { to: '/', label: 'Dashboard', icon: GridIcon, end: true },
+      { to: home, label: homeLabel, icon: GridIcon, end: true },
       {
         to: '/tickets',
-        label: isRequester ? 'My requests' : isManager ? 'Ticket queue' : 'My work',
+        label: isRequester ? 'My requests' : isTechnician ? 'My work' : 'Ticket queue',
         icon: TicketIcon,
       },
-      { to: '/new', label: 'Report an issue', icon: PlusIcon },
     ];
+    if (isRequester) items.push({ to: '/new', label: 'Report an issue', icon: PlusIcon });
     if (!isRequester) items.push({ to: '/team', label: 'Technicians', icon: UsersIcon });
     if (isManager) items.push({ to: '/analytics', label: 'Analytics', icon: ChartIcon });
     if (isAdmin) items.push({ to: '/team?tab=people', label: 'User accounts', icon: UsersIcon });
     items.push({ to: '/settings', label: 'Settings', icon: CogIcon });
     return items;
-  }, [isManager, isAdmin, isRequester]);
+  }, [isManager, isAdmin, isRequester, isTechnician, user?.role]);
 }
 
 function Logo({ compact = false }) {

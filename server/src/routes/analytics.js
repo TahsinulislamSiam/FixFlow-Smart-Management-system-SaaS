@@ -18,21 +18,59 @@ import { onlineUserIds } from '../realtime.js';
 /* Manager-only deep analytics ---------------------------------------------- */
 export const analyticsRouter = Router();
 
-analyticsRouter.get('/overview', requireAuth, requireManager, (_req, res) => ok(res, overview()));
-analyticsRouter.get('/categories', requireAuth, requireManager, (_req, res) => ok(res, byCategory()));
-analyticsRouter.get('/technicians', requireAuth, requireManager, (_req, res) => ok(res, byTechnician()));
-analyticsRouter.get('/sla', requireAuth, requireManager, (_req, res) => ok(res, slaReport()));
-analyticsRouter.get('/hotspots', requireAuth, requireManager, (_req, res) => ok(res, hotspots()));
-analyticsRouter.get('/priority-matrix', requireAuth, requireManager, (_req, res) => ok(res, priorityMatrix()));
-analyticsRouter.get('/summary', requireAuth, requireManager, (_req, res) => ok(res, dashboardSummary()));
+analyticsRouter.get(
+  '/overview',
+  requireAuth,
+  requireManager,
+  asyncHandler(async (_req, res) => ok(res, await overview())),
+);
+analyticsRouter.get(
+  '/categories',
+  requireAuth,
+  requireManager,
+  asyncHandler(async (_req, res) => ok(res, await byCategory())),
+);
+analyticsRouter.get(
+  '/technicians',
+  requireAuth,
+  requireManager,
+  asyncHandler(async (_req, res) => ok(res, await byTechnician())),
+);
+analyticsRouter.get(
+  '/sla',
+  requireAuth,
+  requireManager,
+  asyncHandler(async (_req, res) => ok(res, await slaReport())),
+);
+analyticsRouter.get(
+  '/hotspots',
+  requireAuth,
+  requireManager,
+  asyncHandler(async (_req, res) => ok(res, await hotspots())),
+);
+analyticsRouter.get(
+  '/priority-matrix',
+  requireAuth,
+  requireManager,
+  asyncHandler(async (_req, res) => ok(res, await priorityMatrix())),
+);
+analyticsRouter.get(
+  '/summary',
+  requireAuth,
+  requireManager,
+  asyncHandler(async (_req, res) => ok(res, await dashboardSummary())),
+);
 
 /* Role-aware home dashboard ------------------------------------------------ */
 export const dashboardRouter = Router();
 
 const openPlaceholders = OPEN_STATUSES.map(() => '?').join(', ');
 
+const MINUTES = (endExpr, startExpr) =>
+  `(EXTRACT(EPOCH FROM ((${endExpr})::timestamptz - (${startExpr})::timestamptz)) / 60)`;
+
 /** Recent workflow activity, respecting who may see what. */
-function activityFeed(user, limit = 12) {
+async function activityFeed(user, limit = 12) {
   const scope =
     user.role === 'ADMIN' || user.role === 'MANAGER'
       ? { sql: '', params: [] }
@@ -54,7 +92,7 @@ function activityFeed(user, limit = 12) {
   );
 }
 
-function personalStats(user) {
+async function personalStats(user) {
   if (user.role === 'TECHNICIAN') {
     return get(
       `SELECT
@@ -62,9 +100,10 @@ function personalStats(user) {
          SUM(CASE WHEN t.status = 'IN_PROGRESS' THEN 1 ELSE 0 END) AS in_progress,
          SUM(CASE WHEN t.status = 'RESOLVED' THEN 1 ELSE 0 END) AS awaiting_closure,
          SUM(CASE WHEN t.status IN ('RESOLVED','CLOSED') THEN 1 ELSE 0 END) AS resolved,
-         SUM(CASE WHEN t.sla_due_at IS NOT NULL AND t.status NOT IN ('RESOLVED','CLOSED','CANCELLED') AND datetime(t.sla_due_at) < datetime('now') THEN 1 ELSE 0 END) AS breached,
-         ROUND(AVG(CASE WHEN t.first_response_at IS NOT NULL THEN (julianday(t.first_response_at) - julianday(t.created_at)) * 24 * 60 END)) AS avg_first_response_minutes,
-         ROUND(AVG(CASE WHEN t.resolved_at IS NOT NULL THEN (julianday(t.resolved_at) - julianday(t.created_at)) * 24 * 60 END)) AS avg_resolution_minutes
+         SUM(CASE WHEN t.sla_due_at IS NOT NULL AND t.status NOT IN ('RESOLVED','CLOSED','CANCELLED')
+                   AND t.sla_due_at::timestamptz < now() THEN 1 ELSE 0 END) AS breached,
+         ROUND(AVG(CASE WHEN t.first_response_at IS NOT NULL THEN ${MINUTES('t.first_response_at', 't.created_at')} END)) AS avg_first_response_minutes,
+         ROUND(AVG(CASE WHEN t.resolved_at IS NOT NULL THEN ${MINUTES('t.resolved_at', 't.created_at')} END)) AS avg_resolution_minutes
        FROM tickets t WHERE t.assignee_id = ?`,
       [...OPEN_STATUSES, user.id],
     );
@@ -75,8 +114,9 @@ function personalStats(user) {
        SUM(CASE WHEN t.status IN (${openPlaceholders}) THEN 1 ELSE 0 END) AS open,
        SUM(CASE WHEN t.status = 'RESOLVED' THEN 1 ELSE 0 END) AS awaiting_closure,
        SUM(CASE WHEN t.status IN ('RESOLVED','CLOSED') THEN 1 ELSE 0 END) AS resolved,
-       SUM(CASE WHEN t.sla_due_at IS NOT NULL AND t.status NOT IN ('RESOLVED','CLOSED','CANCELLED') AND datetime(t.sla_due_at) < datetime('now') THEN 1 ELSE 0 END) AS breached,
-       ROUND(AVG(CASE WHEN t.resolved_at IS NOT NULL THEN (julianday(t.resolved_at) - julianday(t.created_at)) * 24 * 60 END)) AS avg_resolution_minutes
+       SUM(CASE WHEN t.sla_due_at IS NOT NULL AND t.status NOT IN ('RESOLVED','CLOSED','CANCELLED')
+                 AND t.sla_due_at::timestamptz < now() THEN 1 ELSE 0 END) AS breached,
+       ROUND(AVG(CASE WHEN t.resolved_at IS NOT NULL THEN ${MINUTES('t.resolved_at', 't.created_at')} END)) AS avg_resolution_minutes
      FROM tickets t WHERE t.requester_id = ?`,
     [...OPEN_STATUSES, user.id],
   );
@@ -88,7 +128,7 @@ dashboardRouter.get(
   asyncHandler(async (req, res) => {
     const user = req.user;
     const isManager = user.role === 'ADMIN' || user.role === 'MANAGER';
-    const raw = personalStats(user);
+    const raw = await personalStats(user);
 
     const mine = {
       open: Number(raw?.open ?? 0),
@@ -97,16 +137,18 @@ dashboardRouter.get(
       resolved: Number(raw?.resolved ?? 0),
       total: Number(raw?.total ?? 0),
       breached: Number(raw?.breached ?? 0),
-      avg_first_response_minutes: raw?.avg_first_response_minutes == null ? null : Number(raw.avg_first_response_minutes),
-      avg_resolution_minutes: raw?.avg_resolution_minutes == null ? null : Number(raw.avg_resolution_minutes),
+      avg_first_response_minutes:
+        raw?.avg_first_response_minutes == null ? null : Number(raw.avg_first_response_minutes),
+      avg_resolution_minutes:
+        raw?.avg_resolution_minutes == null ? null : Number(raw.avg_resolution_minutes),
     };
 
     // The technician's own queue, worst-first.
     const myQueue =
       user.role === 'TECHNICIAN'
-        ? all(
+        ? await all(
             `SELECT t.id, t.code, t.title, t.priority, t.status, t.category, t.location_text, t.sla_due_at,
-                    CASE WHEN t.sla_due_at IS NOT NULL AND datetime(t.sla_due_at) < datetime('now') THEN 1 ELSE 0 END AS overdue,
+                    CASE WHEN t.sla_due_at IS NOT NULL AND t.sla_due_at::timestamptz < now() THEN 1 ELSE 0 END AS overdue,
                     u.name AS requester_name
                FROM tickets t JOIN users u ON u.id = t.requester_id
               WHERE t.assignee_id = ? AND t.status IN (${openPlaceholders})
@@ -120,7 +162,7 @@ dashboardRouter.get(
     // Tickets the reporter still needs to confirm (or staff need to close).
     const needsAction =
       user.role === 'REQUESTER'
-        ? all(
+        ? await all(
             `SELECT t.id, t.code, t.title, t.status, t.priority, t.resolved_at, a.name AS assignee_name
                FROM tickets t LEFT JOIN users a ON a.id = t.assignee_id
               WHERE t.requester_id = ? AND t.status IN ('RESOLVED')
@@ -128,7 +170,7 @@ dashboardRouter.get(
             [user.id],
           )
         : isManager
-          ? all(
+          ? await all(
               `SELECT t.id, t.code, t.title, t.priority, t.sla_due_at, t.created_at, l.zone
                  FROM tickets t LEFT JOIN locations l ON l.id = t.location_id
                 WHERE t.assignee_id IS NULL AND t.status IN ('NEW','TRIAGED')
@@ -143,27 +185,41 @@ dashboardRouter.get(
       mine,
       my_queue: myQueue,
       needs_action: needsAction,
-      activity: activityFeed(user),
-      notifications_unread: unreadCount(user.id),
+      activity: await activityFeed(user),
+      notifications_unread: await unreadCount(user.id),
       online_users: onlineUserIds().length,
     };
 
     if (isManager) {
-      const summary = overview();
+      const [summary, categories, technicians, hotspotData, sla, statusCounts, unassigned] =
+        await Promise.all([
+          overview(),
+          byCategory(),
+          byTechnician(),
+          hotspots(),
+          slaReport(),
+          all('SELECT status, COUNT(*) AS count FROM tickets GROUP BY status'),
+          scalar(
+            `SELECT COUNT(*) FROM tickets WHERE assignee_id IS NULL AND status IN (${openPlaceholders})`,
+            OPEN_STATUSES,
+          ),
+        ]);
+
+      const statusMap = Object.fromEntries(STATUSES.map((status) => [status, 0]));
+      for (const row of statusCounts) statusMap[row.status] = Number(row.count);
+
       payload.overview = summary;
-      payload.categories = byCategory();
-      payload.technicians = byTechnician();
-      payload.hotspots = hotspots();
-      payload.sla = slaReport();
-      payload.by_status = Object.fromEntries(STATUSES.map((status) => [status, Number(scalar('SELECT COUNT(*) FROM tickets WHERE status = ?', [status]) ?? 0)]));
-      payload.unassigned = Number(
-        scalar(`SELECT COUNT(*) FROM tickets WHERE assignee_id IS NULL AND status IN (${openPlaceholders})`, OPEN_STATUSES) ?? 0,
-      );
+      payload.categories = categories;
+      payload.technicians = technicians;
+      payload.hotspots = hotspotData;
+      payload.sla = sla;
+      payload.by_status = statusMap;
+      payload.unassigned = Number(unassigned ?? 0);
     }
 
     if (user.role === 'TECHNICIAN') {
       // Peers ranking gives the technician a nudge without exposing full analytics.
-      const leaderboard = byTechnician();
+      const leaderboard = await byTechnician();
       const index = leaderboard.findIndex((row) => row.id === user.id);
       payload.leaderboard_position = index === -1 ? null : index + 1;
       payload.leaderboard_size = leaderboard.length;

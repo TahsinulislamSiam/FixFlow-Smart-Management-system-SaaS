@@ -1,0 +1,217 @@
+// FixFlow — Prisma schema (PostgreSQL)
+//
+// Mirrors the original SQLite tables one-for-one so the API SQL keeps working:
+//  * ids are integer identity columns
+//  * timestamps and JSON blobs are stored as TEXT (ISO-8601 / JSON strings),
+//    which is why they are `String` here rather than DateTime/Json
+//  * 0/1 flags stay integers so the existing comparisons keep their meaning
+
+// Prisma 7 client. The API is plain ESM JavaScript; Node 24 strips the types on
+// import, so the generated .ts client needs no build step.
+generator client {
+  provider     = "prisma-client"
+  engineType   = "client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+  // The connection string lives in prisma.config.ts (Prisma 7 requirement).
+}
+
+model User {
+  id           Int     @id @default(autoincrement())
+  name         String
+  email        String  @unique
+  passwordHash String  @map("password_hash")
+  role         String
+  level        String  @default("JUNIOR")
+  phone        String?
+  title        String?
+  department   String?
+  zone         String?
+  skills       String  @default("[]")
+  isAvailable  Int     @default(1) @map("is_available")
+  avatarColor  String? @map("avatar_color")
+  createdAt    String  @map("created_at")
+
+  ticketsRequested Ticket[] @relation("Requester")
+  ticketsAssigned  Ticket[] @relation("Assignee")
+  comments         Comment[]
+  notifications    Notification[]
+  events           TicketEvent[]
+  attachments      TicketAttachment[]
+  assignments      AssignmentLog[]
+
+  @@map("users")
+}
+
+model Category {
+  key             String  @id
+  name            String
+  icon            String?
+  defaultPriority String  @map("default_priority")
+  slaHours        Int     @map("sla_hours")
+  description     String?
+
+  tickets Ticket[]
+
+  @@map("categories")
+}
+
+model Location {
+  id       Int     @id @default(autoincrement())
+  name     String
+  building String?
+  floor    String?
+  zone     String?
+  address  String?
+  lat      Float?
+  lng      Float?
+
+  tickets Ticket[]
+
+  @@map("locations")
+}
+
+model Ticket {
+  id          Int    @id @default(autoincrement())
+  code        String @unique
+  title       String
+  description String
+  category    String
+  priority    String
+  status      String
+
+  requesterId Int  @map("requester_id")
+  assigneeId  Int? @map("assignee_id")
+  locationId  Int? @map("location_id")
+
+  locationText String? @map("location_text")
+  latitude     Float?
+  longitude    Float?
+
+  aiSummary        String? @map("ai_summary")
+  aiConfidence     Float?  @map("ai_confidence")
+  aiTags           String  @default("[]") @map("ai_tags")
+  aiFlags          String  @default("[]") @map("ai_flags")
+  aiUrgency        Int     @default(0) @map("ai_urgency")
+  aiEstimatedHours Float?  @map("ai_estimated_hours")
+  aiModel          String? @map("ai_model")
+  aiSource         String? @map("ai_source")
+
+  slaDueAt          String? @map("sla_due_at")
+  slaBreached       Int     @default(0) @map("sla_breached")
+  firstResponseAt   String? @map("first_response_at")
+  resolvedAt        String? @map("resolved_at")
+  closedAt          String? @map("closed_at")
+  priorityOverridden Int    @default(0) @map("priority_overridden")
+  reopenCount       Int     @default(0) @map("reopen_count")
+  source            String  @default("WEB")
+  createdAt         String  @map("created_at")
+  updatedAt         String  @map("updated_at")
+
+  requester   User    @relation("Requester", fields: [requesterId], references: [id])
+  assignee    User?   @relation("Assignee", fields: [assigneeId], references: [id])
+  location    Location? @relation(fields: [locationId], references: [id])
+  categoryRef Category @relation(fields: [category], references: [key])
+
+  attachments TicketAttachment[]
+  events      TicketEvent[]
+  comments    Comment[]
+  notifications Notification[]
+  assignments AssignmentLog[]
+
+  @@index([status])
+  @@index([priority])
+  @@index([category])
+  @@index([assigneeId])
+  @@index([requesterId])
+  @@index([createdAt])
+  @@map("tickets")
+}
+
+model TicketAttachment {
+  id         Int     @id @default(autoincrement())
+  ticketId   Int     @map("ticket_id")
+  uploaderId Int?    @map("uploader_id")
+  url        String
+  filename   String
+  mime       String?
+  size       Int?
+  phase      String  @default("REPORT")
+  createdAt  String  @map("created_at")
+
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  uploader User?  @relation(fields: [uploaderId], references: [id])
+
+  @@index([ticketId])
+  @@map("ticket_attachments")
+}
+
+model TicketEvent {
+  id        Int     @id @default(autoincrement())
+  ticketId  Int     @map("ticket_id")
+  actorId   Int?    @map("actor_id")
+  type      String
+  message   String?
+  fromValue String? @map("from_value")
+  toValue   String? @map("to_value")
+  meta      String?
+  createdAt String  @map("created_at")
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actor  User?  @relation(fields: [actorId], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_events")
+}
+
+model Comment {
+  id         Int     @id @default(autoincrement())
+  ticketId   Int     @map("ticket_id")
+  authorId   Int     @map("author_id")
+  body       String
+  isInternal Int     @default(0) @map("is_internal")
+  createdAt  String  @map("created_at")
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User   @relation(fields: [authorId], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("comments")
+}
+
+model Notification {
+  id        Int     @id @default(autoincrement())
+  userId    Int     @map("user_id")
+  title     String
+  body      String?
+  kind      String  @default("INFO")
+  ticketId  Int?    @map("ticket_id")
+  link      String?
+  isRead    Int     @default(0) @map("is_read")
+  createdAt String  @map("created_at")
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model AssignmentLog {
+  id           Int     @id @default(autoincrement())
+  ticketId     Int     @map("ticket_id")
+  technicianId Int?    @map("technician_id")
+  score        Float?
+  mode         String
+  reasons      String?
+  createdAt    String  @map("created_at")
+
+  ticket     Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  technician User?  @relation(fields: [technicianId], references: [id])
+
+  @@map("assignment_logs")
+}

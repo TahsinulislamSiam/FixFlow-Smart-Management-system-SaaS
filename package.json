@@ -2,7 +2,7 @@
   "name": "fixflow",
   "version": "1.0.0",
   "private": true,
-  "description": "FixFlow — Smart Maintenance Management SaaS. Report issues, auto-assign technicians, track repairs in real time.",
+  "description": "FixFlow \u2014 Smart Maintenance Management SaaS. Report issues, auto-assign technicians, track repairs in real time.",
   "workspaces": [
     "server",
     "web"
@@ -11,10 +11,15 @@
     "node": ">=22.5.0"
   },
   "scripts": {
-    "setup": "npm install && npm run seed",
+    "setup": "npm install && npm run db:generate && npm run db:deploy && npm run seed",
     "dev": "concurrently -n api,web -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "npm --workspace server run dev",
     "dev:web": "npm --workspace web run dev",
+    "db:generate": "npm --workspace server run db:generate",
+    "db:migrate": "npm --workspace server run db:migrate",
+    "db:deploy": "npm --workspace server run db:deploy",
+    "db:studio": "npm --workspace server run db:studio",
+    "db:dev": "node scripts/local-postgres.mjs",
     "seed": "npm --workspace server run seed",
     "reset": "npm --workspace server run reset",
     "test": "npm --workspace server run test",

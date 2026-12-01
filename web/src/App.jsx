@@ -10,6 +10,10 @@ import { NewTicketPage } from './pages/NewTicket.jsx';
 import { TeamPage } from './pages/Team.jsx';
 import { AnalyticsPage } from './pages/Analytics.jsx';
 import { SettingsPage } from './pages/Settings.jsx';
+import { AdminDashboardPage } from './pages/dashboards/AdminDashboard.jsx';
+import { ManagerDashboardPage } from './pages/dashboards/ManagerDashboard.jsx';
+import { TechnicianDashboardPage } from './pages/dashboards/TechnicianDashboard.jsx';
+import { homeForRole } from './lib/portals.js';
 import { Button, EmptyState } from './components/ui.jsx';
 
 function NotFoundPage() {
@@ -31,6 +35,14 @@ function NotFoundPage() {
   );
 }
 
+/** `/` is the reporter home; staff always land on the dashboard for their post. */
+function RoleHome() {
+  const { user } = useAuth();
+  const home = homeForRole(user?.role);
+  if (home !== '/') return <Navigate to={home} replace />;
+  return <DashboardPage />;
+}
+
 /** Signed-in users don't need to see the auth screens again. */
 function PublicOnly({ children }) {
   const { isAuthenticated, status } = useAuth();
@@ -45,11 +57,36 @@ function PublicOnly({ children }) {
 export function App() {
   return (
     <Routes>
+      {/* One door per post — the API also refuses a sign-in from the wrong portal. */}
       <Route
         path="/login"
         element={
           <PublicOnly>
-            <LoginPage />
+            <LoginPage portal="REQUESTER" />
+          </PublicOnly>
+        }
+      />
+      <Route
+        path="/technician/login"
+        element={
+          <PublicOnly>
+            <LoginPage portal="TECHNICIAN" />
+          </PublicOnly>
+        }
+      />
+      <Route
+        path="/manager/login"
+        element={
+          <PublicOnly>
+            <LoginPage portal="MANAGER" />
+          </PublicOnly>
+        }
+      />
+      <Route
+        path="/admin/login"
+        element={
+          <PublicOnly>
+            <LoginPage portal="ADMIN" />
           </PublicOnly>
         }
       />
@@ -69,7 +106,31 @@ export function App() {
           </RequireAuth>
         }
       >
-        <Route path="/" element={<DashboardPage />} />
+        <Route path="/" element={<RoleHome />} />
+        <Route
+          path="/technician"
+          element={
+            <RequireAuth roles={['TECHNICIAN']}>
+              <TechnicianDashboardPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/manager"
+          element={
+            <RequireAuth roles={['ADMIN', 'MANAGER']}>
+              <ManagerDashboardPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <RequireAuth roles={['ADMIN']}>
+              <AdminDashboardPage />
+            </RequireAuth>
+          }
+        />
         <Route path="/tickets" element={<TicketsPage />} />
         <Route path="/tickets/:id" element={<TicketDetailPage />} />
         <Route path="/new" element={<NewTicketPage />} />

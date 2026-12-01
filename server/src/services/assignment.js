@@ -50,8 +50,8 @@ const WEIGHTS = {
 const SEVERE = new Set(['HIGH', 'CRITICAL']);
 
 /** Open (not finished) ticket counts per technician, in one query. */
-export function workloadByTechnician() {
-  const rows = all(
+export async function workloadByTechnician() {
+  const rows = await all(
     `SELECT assignee_id AS id, COUNT(*) AS open
        FROM tickets
       WHERE assignee_id IS NOT NULL
@@ -63,8 +63,8 @@ export function workloadByTechnician() {
   return map;
 }
 
-function trackRecordByTechnician() {
-  const rows = all(
+async function trackRecordByTechnician() {
+  const rows = await all(
     `SELECT assignee_id AS id, COUNT(*) AS resolved
        FROM tickets
       WHERE assignee_id IS NOT NULL AND status IN ('RESOLVED', 'CLOSED')
@@ -80,8 +80,8 @@ function trackRecordByTechnician() {
  * @returns {{score:number, reasons:string[], breakdown:object}}
  */
 export function scoreTechnician(ticket, technician, context = {}) {
-  const workload = context.workload ?? workloadByTechnician();
-  const trackRecord = context.trackRecord ?? trackRecordByTechnician();
+  const workload = context.workload ?? new Map();
+  const trackRecord = context.trackRecord ?? new Map();
   const skills = Array.isArray(technician.skills) ? technician.skills : parseJson(technician.skills, []);
   const reasons = [];
   const breakdown = {};
@@ -162,12 +162,15 @@ export function scoreTechnician(ticket, technician, context = {}) {
 }
 
 /** Rank every active technician for a ticket, best first. */
-export function rankTechnicians(ticket, { limit = 8, includeUnavailable = false } = {}) {
-  const technicians = all(
+export async function rankTechnicians(ticket, { limit = 8, includeUnavailable = false } = {}) {
+  const technicians = await all(
     `SELECT id, name, email, role, level, phone, title, zone, skills, is_available, avatar_color
        FROM users WHERE role = 'TECHNICIAN'`,
   );
-  const context = { workload: workloadByTechnician(), trackRecord: trackRecordByTechnician() };
+  const context = {
+    workload: await workloadByTechnician(),
+    trackRecord: await trackRecordByTechnician(),
+  };
 
   return technicians
     .map((technician) => ({
@@ -184,8 +187,8 @@ export function rankTechnicians(ticket, { limit = 8, includeUnavailable = false 
  * Returns `null` when nobody is available — the ticket stays in the manager
  * queue and a human decides (never silently assign the wrong trade).
  */
-export function pickBestTechnician(ticket) {
-  const ranked = rankTechnicians(ticket, { limit: 3 });
+export async function pickBestTechnician(ticket) {
+  const ranked = await rankTechnicians(ticket, { limit: 3 });
   if (!ranked.length) return null;
 
   const [best] = ranked;
@@ -200,7 +203,7 @@ export function pickBestTechnician(ticket) {
 }
 
 /** Convenience: return a ticket row enriched with location zone/building for scoring. */
-export function ticketForScoring(ticketId) {
+export async function ticketForScoring(ticketId) {
   return get(
     `SELECT t.*, l.zone AS zone, l.building AS building
        FROM tickets t LEFT JOIN locations l ON l.id = t.location_id

@@ -55,7 +55,8 @@ export const config = {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
-  dbFile: resolveFromRoot(process.env.DB_FILE, 'server/data/fixflow.db'),
+  // PostgreSQL connection string used by Prisma (see prisma.config.ts).
+  databaseUrl: process.env.DATABASE_URL ?? '',
   uploadDir: resolveFromRoot(process.env.UPLOAD_DIR, 'server/uploads'),
   maxUploadBytes: int(process.env.MAX_UPLOAD_MB, 10) * 1024 * 1024,
   ai: {
@@ -67,6 +68,5 @@ export const config = {
 };
 
 export function ensureRuntimeDirs() {
-  fs.mkdirSync(path.dirname(config.dbFile), { recursive: true });
   fs.mkdirSync(config.uploadDir, { recursive: true });
 }

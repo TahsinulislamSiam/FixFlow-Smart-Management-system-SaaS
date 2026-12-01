@@ -36,13 +36,18 @@ export function publicUser(row) {
   };
 }
 
-function userFromRequest(req) {
+async function userFromRequest(req) {
   const header = req.headers.authorization ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
   if (!token) return null;
+  let payload;
   try {
-    const payload = jwt.verify(token, config.jwtSecret);
-    const row = get('SELECT * FROM users WHERE id = ?', [Number(payload.sub)]);
+    payload = jwt.verify(token, config.jwtSecret);
+  } catch {
+    return null;
+  }
+  try {
+    const row = await get('SELECT * FROM users WHERE id = ?', [Number(payload.sub)]);
     return row ?? null;
   } catch {
     return null;
@@ -50,8 +55,8 @@ function userFromRequest(req) {
 }
 
 /** Attaches `req.user` when a valid token is present; never rejects. */
-export function attachUser(req, _res, next) {
-  req.user = userFromRequest(req);
+export async function attachUser(req, _res, next) {
+  req.user = await userFromRequest(req);
   next();
 }
 

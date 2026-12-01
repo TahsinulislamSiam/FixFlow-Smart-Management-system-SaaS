@@ -152,7 +152,8 @@ async function requestWithMeta(path, { query, signal } = {}) {
 
 export const api = {
   /* ---------------------------------------------------------------- auth */
-  login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password } }),
+  login: (email, password, portal) =>
+    request('/auth/login', { method: 'POST', body: { email, password, ...(portal ? { portal } : {}) } }),
   register: (input) => request('/auth/register', { method: 'POST', body: input }),
   me: () => request('/auth/me'),
   updateMe: (input) => request('/auth/me', { method: 'PATCH', body: input }),

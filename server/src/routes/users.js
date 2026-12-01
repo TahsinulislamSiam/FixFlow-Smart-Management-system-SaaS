@@ -17,7 +17,10 @@ const TECH_SELECT = `
 
 function shape(row, { withWorkload = false } = {}) {
   if (!row) return null;
-  const user = { ...publicUser(row), ...(row.open_tickets !== undefined ? { open_tickets: Number(row.open_tickets) } : {}) };
+  const user = {
+    ...publicUser(row),
+    ...(row.open_tickets !== undefined ? { open_tickets: Number(row.open_tickets) } : {}),
+  };
   if (withWorkload) user.online = onlineUserIds().includes(row.id);
   return user;
 }
@@ -27,8 +30,10 @@ usersRouter.get(
   '/technicians',
   requireAuth,
   asyncHandler(async (_req, res) => {
-    const workload = workloadByTechnician();
-    const rows = all(`${TECH_SELECT} WHERE u.role = 'TECHNICIAN' ORDER BY u.name`);
+    const [workload, rows] = await Promise.all([
+      workloadByTechnician(),
+      all(`${TECH_SELECT} WHERE u.role = 'TECHNICIAN' ORDER BY u.name`),
+    ]);
     const online = new Set(onlineUserIds());
     return ok(
       res,
@@ -60,7 +65,10 @@ usersRouter.get(
       params.push(search, search, search);
     }
     const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const rows = all(`${TECH_SELECT} ${clause} ORDER BY CASE u.role WHEN 'ADMIN' THEN 1 WHEN 'MANAGER' THEN 2 WHEN 'TECHNICIAN' THEN 3 ELSE 4 END, u.name`, params);
+    const rows = await all(
+      `${TECH_SELECT} ${clause} ORDER BY CASE u.role WHEN 'ADMIN' THEN 1 WHEN 'MANAGER' THEN 2 WHEN 'TECHNICIAN' THEN 3 ELSE 4 END, u.name`,
+      params,
+    );
     return ok(res, rows.map((row) => shape(row)));
   }),
 );
@@ -70,26 +78,24 @@ usersRouter.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
-    const row = get(`${TECH_SELECT} WHERE u.id = ?`, [id]);
+    const row = await get(`${TECH_SELECT} WHERE u.id = ?`, [id]);
     if (!row) throw ApiError.notFound('That user does not exist.');
     if (req.user.role === 'REQUESTER' && req.user.id !== id) {
       throw ApiError.forbidden('You can only view your own profile.');
     }
 
-    const stats = get(
+    const stats = await get(
       `SELECT
          COUNT(*) AS assigned_total,
          SUM(CASE WHEN status IN ('ASSIGNED','IN_PROGRESS','ON_HOLD','TRIAGED') THEN 1 ELSE 0 END) AS open,
          SUM(CASE WHEN status IN ('RESOLVED','CLOSED') THEN 1 ELSE 0 END) AS resolved,
-         ROUND(AVG(CASE WHEN resolved_at IS NOT NULL THEN (julianday(resolved_at) - julianday(created_at)) * 24 * 60 END)) AS avg_resolution_minutes
+         ROUND(AVG(CASE WHEN resolved_at IS NOT NULL
+             THEN EXTRACT(EPOCH FROM (resolved_at::timestamptz - created_at::timestamptz)) / 60 END)) AS avg_resolution_minutes
        FROM tickets WHERE assignee_id = ?`,
       [id],
     );
 
-    const raised = get(
-      `SELECT COUNT(*) AS raised FROM tickets WHERE requester_id = ?`,
-      [id],
-    );
+    const raised = await get(`SELECT COUNT(*) AS raised FROM tickets WHERE requester_id = ?`, [id]);
 
     return ok(res, {
       user: shape(row, { withWorkload: true }),
@@ -97,7 +103,8 @@ usersRouter.get(
         assigned_total: Number(stats?.assigned_total ?? 0),
         open: Number(stats?.open ?? 0),
         resolved: Number(stats?.resolved ?? 0),
-        avg_resolution_minutes: stats?.avg_resolution_minutes == null ? null : Number(stats.avg_resolution_minutes),
+        avg_resolution_minutes:
+          stats?.avg_resolution_minutes == null ? null : Number(stats.avg_resolution_minutes),
         tickets_raised: Number(raised?.raised ?? 0),
       },
     });
@@ -122,13 +129,15 @@ usersRouter.patch(
   requireAdmin,
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
-    const target = get('SELECT * FROM users WHERE id = ?', [id]);
+    const target = await get('SELECT * FROM users WHERE id = ?', [id]);
     if (!target) throw ApiError.notFound('That user does not exist.');
     const input = parseBody(updateSchema, req.body ?? {});
 
     // Guard rail: never let the last admin be demoted out of the role.
     if (input.role && input.role !== 'ADMIN' && target.role === 'ADMIN') {
-      const admins = Number(get(`SELECT COUNT(*) AS count FROM users WHERE role = 'ADMIN'`)?.count ?? 0);
+      const admins = Number(
+        (await get(`SELECT COUNT(*) AS count FROM users WHERE role = 'ADMIN'`))?.count ?? 0,
+      );
       if (admins <= 1) throw ApiError.conflict('You cannot remove the last administrator.');
     }
 
@@ -150,10 +159,10 @@ usersRouter.patch(
     }
     if (fields.length) {
       params.push(id);
-      run(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, params);
+      await run(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, params);
     }
 
-    return ok(res, shape(get(`${TECH_SELECT} WHERE u.id = ?`, [id])));
+    return ok(res, shape(await get(`${TECH_SELECT} WHERE u.id = ?`, [id])));
   }),
 );
 
@@ -163,10 +172,13 @@ usersRouter.post(
   requireAdmin,
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
-    const target = get('SELECT id FROM users WHERE id = ?', [id]);
+    const target = await get('SELECT id FROM users WHERE id = ?', [id]);
     if (!target) throw ApiError.notFound('That user does not exist.');
-    const { password } = parseBody(z.object({ password: z.string().min(8).max(72) }), req.body ?? {});
-    run('UPDATE users SET password_hash = ? WHERE id = ?', [hashPassword(password), id]);
+    const { password } = parseBody(
+      z.object({ password: z.string().min(8).max(72) }),
+      req.body ?? {},
+    );
+    await run('UPDATE users SET password_hash = ? WHERE id = ?', [hashPassword(password), id]);
     return ok(res, { updated: true });
   }),
 );
@@ -191,10 +203,10 @@ usersRouter.post(
       }),
       req.body ?? {},
     );
-    if (get('SELECT id FROM users WHERE lower(email) = ?', [input.email])) {
+    if (await get('SELECT id FROM users WHERE lower(email) = ?', [input.email])) {
       throw ApiError.conflict('That email is already registered.');
     }
-    const { lastInsertRowid } = run(
+    const { lastInsertRowid } = await run(
       `INSERT INTO users (name, email, password_hash, role, level, phone, title, department, zone, skills, is_available, avatar_color, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 1, '#6366f1', ?)`,
       [
@@ -210,7 +222,7 @@ usersRouter.post(
         nowIso(),
       ],
     );
-    return ok(res, shape(get(`${TECH_SELECT} WHERE u.id = ?`, [lastInsertRowid])), 201);
+    return ok(res, shape(await get(`${TECH_SELECT} WHERE u.id = ?`, [lastInsertRowid])), 201);
   }),
 );
 
@@ -219,9 +231,10 @@ usersRouter.get(
   '/skills/catalog',
   requireAuth,
   asyncHandler(async (_req, res) => {
-    const categories = all('SELECT key, name, icon FROM categories ORDER BY name');
+    const categories = await all('SELECT key, name, icon FROM categories ORDER BY name');
+    const technicians = await all(`SELECT skills FROM users WHERE role = 'TECHNICIAN'`);
     const inUse = new Set();
-    for (const row of all(`SELECT skills FROM users WHERE role = 'TECHNICIAN'`)) {
+    for (const row of technicians) {
       for (const skill of parseJson(row.skills, [])) inUse.add(skill);
     }
     return ok(res, { catalog: categories, in_use: [...inUse] });

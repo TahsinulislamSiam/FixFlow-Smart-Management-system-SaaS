@@ -3,7 +3,15 @@ dist/
 .env
 .env.local
 
-# SQLite database + WAL files
+# Generated Prisma client (rebuilt by `npm run db:generate`)
+server/src/generated/
+
+# Local development Postgres cluster (`npm run db:dev`) and scratch logs
+.pgdata/
+.pgdata.log
+.logs/
+
+# Legacy SQLite files from before the Postgres migration
 server/data/*.db
 server/data/*.db-journal
 server/data/*.db-wal

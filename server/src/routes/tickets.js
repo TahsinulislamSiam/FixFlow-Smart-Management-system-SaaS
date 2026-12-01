@@ -53,7 +53,7 @@ ticketsRouter.get(
   '/',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const result = listTickets({ user: req.user, query: req.query ?? {} });
+    const result = await listTickets({ user: req.user, query: req.query ?? {} });
     return res.json(result);
   }),
 );
@@ -61,7 +61,7 @@ ticketsRouter.get(
 ticketsRouter.get(
   '/counts',
   requireAuth,
-  asyncHandler(async (req, res) => ok(res, ticketCounts({ user: req.user }))),
+  asyncHandler(async (req, res) => ok(res, await ticketCounts({ user: req.user }))),
 );
 
 /** Live AI preview while the user is still typing — powers the form's "AI insight" panel. */
@@ -105,14 +105,14 @@ ticketsRouter.post(
 ticketsRouter.get(
   '/:id',
   requireAuth,
-  asyncHandler(async (req, res) => ok(res, getTicketDetail(ticketId(req), req.user))),
+  asyncHandler(async (req, res) => ok(res, await getTicketDetail(ticketId(req), req.user))),
 );
 
 ticketsRouter.get(
   '/:id/suggestions',
   requireAuth,
   requireManager,
-  asyncHandler(async (req, res) => ok(res, assignmentSuggestions(ticketId(req), req.user))),
+  asyncHandler(async (req, res) => ok(res, await assignmentSuggestions(ticketId(req), req.user))),
 );
 
 /* -------------------------------------------------------------------------- */
@@ -156,7 +156,7 @@ ticketsRouter.patch(
   requireAuth,
   asyncHandler(async (req, res) => {
     const input = parseBody(patchSchema, req.body ?? {});
-    return ok(res, updateTicket(ticketId(req), input, req.user));
+    return ok(res, await updateTicket(ticketId(req), input, req.user));
   }),
 );
 
@@ -171,7 +171,7 @@ ticketsRouter.post(
       }),
       req.body ?? {},
     );
-    return ok(res, changeStatus(ticketId(req), input, req.user));
+    return ok(res, await changeStatus(ticketId(req), input, req.user));
   }),
 );
 
@@ -191,9 +191,9 @@ ticketsRouter.post(
 
     if (input.mode === 'AUTO' && input.assignee_id == null) {
       const { pickBestTechnician, ticketForScoring } = await import('../services/assignment.js');
-      const best = pickBestTechnician(ticketForScoring(id));
+      const best = await pickBestTechnician(await ticketForScoring(id));
       if (!best) throw ApiError.conflict('No suitable technician is available right now.');
-      return ok(res, assignTicket(id, {
+      return ok(res, await assignTicket(id, {
         assigneeId: best.technician.id,
         mode: 'AUTO',
         actor: req.user,
@@ -202,7 +202,10 @@ ticketsRouter.post(
       }));
     }
 
-    return ok(res, assignTicket(id, { assigneeId: input.assignee_id ?? null, mode: input.mode, actor: req.user }));
+    return ok(
+      res,
+      await assignTicket(id, { assigneeId: input.assignee_id ?? null, mode: input.mode, actor: req.user }),
+    );
   }),
 );
 
@@ -217,7 +220,7 @@ ticketsRouter.post(
       }),
       req.body ?? {},
     );
-    return ok(res, addComment(ticketId(req), input, req.user), 201);
+    return ok(res, await addComment(ticketId(req), input, req.user), 201);
   }),
 );
 
@@ -227,10 +230,10 @@ ticketsRouter.post(
   uploadPhotos,
   asyncHandler(async (req, res) => {
     const id = ticketId(req);
-    assertCanView(getTicketRow(id), req.user);
+    assertCanView(await getTicketRow(id), req.user);
     const phase = String(req.body?.phase ?? 'REPORT');
-    const saved = addAttachments(id, req.files ?? [], req.user, phase);
-    return ok(res, { attachments: saved, ticket: getTicketDetail(id, req.user) }, 201);
+    const saved = await addAttachments(id, req.files ?? [], req.user, phase);
+    return ok(res, { attachments: saved, ticket: await getTicketDetail(id, req.user) }, 201);
   }),
 );
 

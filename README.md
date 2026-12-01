@@ -46,12 +46,15 @@ threaded comments, audit trail, notifications, technician profiles and admin use
 | Layer | Technology |
 |-------|------------|
 | **Backend** | Node.js 22+, Express 4, Socket.IO 4, `jsonwebtoken`, `bcryptjs`, `zod`, `multer` |
-| **Database** | SQLite via the **built-in `node:sqlite`** module (no native build step) |
+| **Database** | **PostgreSQL** through **Prisma 7** (driver adapter `@prisma/adapter-pg`, migrations, Studio) |
 | **Frontend** | React 18, Vite 6, Tailwind CSS 4, React Router 7, Recharts 2, `socket.io-client` |
-| **Tests** | `node:test` (built-in) — 11 tests across the AI engine and assignment scorer |
+| **Tests** | `node:test` (built-in) — AI engine, assignment scorer, auth + portal round-trips |
 | **Monorepo** | npm workspaces (`server` + `web`) |
 
-**Zero native dependencies.** The whole stack installs and runs with a single `npm install`.
+**One database, four doors.** Each post signs in through its own portal and lands on its own
+dashboard: **Reporter** (`/login`), **Technician** (`/technician/login`), **Manager**
+(`/manager/login`) and **Administrator** (`/admin/login`). The API enforces that mapping, so a
+technician account cannot open the admin console even with a hand-crafted request.
 
 ---
 
@@ -60,34 +63,40 @@ threaded comments, audit trail, notifications, technician profiles and admin use
 ```
 fixflow/
 ├── package.json              # npm workspaces root + orchestration scripts
+├── scripts/
+│   └── local-postgres.mjs    # `npm run db:dev` — bundled PostgreSQL for development
 ├── .env.example              # documented configuration template
 ├── server/
 │   ├── package.json
-│   ├── data/                 # SQLite database (git-ignored, created on seed)
+│   ├── prisma.config.ts      # Prisma 7 config: schema path, migrations, DATABASE_URL
+│   ├── prisma/
+│   │   ├── schema.prisma     # models for users, tickets, events, notifications…
+│   │   └── migrations/       # SQL migrations (the single source of truth)
 │   ├── uploads/              # Uploaded photos (git-ignored, created at runtime)
-│   ├── test/                 # node:test suites (ai, assignment)
+│   ├── test/                 # node:test suites (ai, assignment, auth + portals)
 │   └── src/
 │       ├── index.js          # Express app + HTTP server + Socket.IO bootstrap
 │       ├── config.js         # env parsing & runtime dirs
-│       ├── db.js             # node:sqlite wrapper (all/get/run/scalar/…)
-│       ├── schema.sql        # tables, indexes, views
+│       ├── db.js             # Prisma-backed query helper (all/get/run/scalar/tx)
+│       ├── generated/prisma/ # generated client (git-ignored, `npm run db:generate`)
 │       ├── seed.js           # reproducible demo data generator
 │       ├── realtime.js       # Socket.IO rooms, presence, event emitters
 │       ├── middleware/       # auth (JWT), upload (multer)
-│       ├── routes/           # auth, tickets, users, analytics, notifications, meta
+│       ├── routes/           # auth (+portals), tickets, users, analytics, notifications, meta
 │       ├── services/         # ai, assignment, tickets, analytics, notifications
 │       └── util/             # http helpers, password hashing
 └── web/
     ├── package.json
     ├── vite.config.js        # dev proxy → :4000
     └── src/
-        ├── main.jsx / App.jsx  # router + providers
-        ├── pages/              # Login, Register, Dashboard, Tickets, NewTicket,
-        │                       # TicketDetail, Team, Analytics, Settings
-        ├── components/         # AppShell, TicketCard, NotificationPanel, Charts, AiInsight, ui, icons
+        ├── main.jsx / App.jsx  # router + providers + per-role home routing
+        ├── pages/              # Login (one per portal), Register, Dashboard, Tickets,
+        │                       # NewTicket, TicketDetail, Team, Analytics, Settings
+        ├── pages/dashboards/   # ManagerDashboard, TechnicianDashboard, AdminDashboard
+        ├── components/         # AppShell, PortalHeader, TicketCard, Charts, AiInsight, ui
         ├── context/            # Auth, Meta, Toast, Realtime
         ├── hooks/              # useNotifications
-        └── lib/                # api client, constants, format helpers
+        └── lib/                # api client, portals (door ↔ role map), constants, format
 ```
 
 ---
@@ -96,24 +105,41 @@ fixflow/
 
 ### Prerequisites
 
-- **Node.js ≥ 22.5** (needs the built-in `node:sqlite` module) — `node -v`
+- **Node.js ≥ 22.5** (the generated Prisma client is TypeScript; Node strips the types on import)
 - **npm ≥ 10**
+- **A PostgreSQL database** — hosted (Neon, Supabase, Render, RDS) or the throwaway local cluster
+  that ships with this repo
 
-### 1. Install & seed
-
-```bash
-npm run setup        # installs both workspaces, then seeds the demo database
-```
-
-### 2. (Optional) configure
+### 1. Install
 
 ```bash
+npm install
 cp .env.example .env
 ```
 
-The app runs with sensible defaults, so this step is optional for the demo.
+### 2. Point `DATABASE_URL` at Postgres
 
-### 3. Run
+Set `DATABASE_URL` in `.env` to your database connection string (any Postgres works; add
+`?sslmode=require` for hosted providers).
+
+No database yet? Start the bundled local cluster — no Docker, no installer:
+
+```bash
+npm run db:dev       # PostgreSQL 19 on 127.0.0.1:55432, data kept in .pgdata/
+```
+
+…and set `DATABASE_URL=postgresql://postgres@127.0.0.1:55432/fixflow?schema=public`.
+
+### 3. Create the schema and seed
+
+```bash
+npm run db:deploy    # apply the Prisma migrations (creates every table)
+npm run seed         # 20 people, 12 trades, 46 tickets, SLA history, notifications
+```
+
+`npm run setup` runs install + generate + migrate + seed in one step.
+
+### 4. Run
 
 ```bash
 npm run dev
@@ -132,19 +158,26 @@ The Vite dev server proxies `/api`, `/uploads` and `/socket.io` to the API on po
 
 The seed script creates a full set of personas. **All demo accounts use the password `FixFlow123!`.**
 
-| Role | Email | Persona |
-|------|-------|---------|
-| **ADMIN** | `admin@fixflow.dev` | Amara Osei — Chief Operations Officer |
-| **MANAGER** | `manager@fixflow.dev` | Daniel Fischer — Maintenance Manager |
-| **TECHNICIAN** | `tech.electrical@fixflow.dev` | Marcus Reed — Senior Electrical Engineer |
-| **REQUESTER** | `hannah@fixflow.dev` | Hannah Cole — Office Manager |
+| Post | Portal | Email | Persona |
+|------|--------|-------|---------|
+| **Administrator** | `/admin/login` | `admin@fixflow.dev` | Amara Osei — Chief Operations Officer |
+| **Manager** | `/manager/login` | `manager@fixflow.dev` | Daniel Fischer — Maintenance Manager |
+| **Technician** | `/technician/login` | `tech.electrical@fixflow.dev` | Marcus Reed — Senior Electrical Engineer |
+| **Reporter** | `/login` | `hannah@fixflow.dev` | Hannah Cole — Office Manager |
+
+Each door only accepts its own post: signing in to the administrator portal with a technician
+account returns **403** with the address of the right door, and the login screen then links
+straight to it. Public signup (`/register`) deliberately offers **Reporter** and **Technician**
+only — manager and administrator accounts are created by an admin under *Settings → User
+accounts*, so nobody can mint an admin by signing up.
 
 Other seeded logins: `manager2@fixflow.dev`, plus technicians for HVAC, plumbing, IT,
 lifts, cleaning, structural, security and appliances (`tech.hvac@fixflow.dev`, etc.),
 and requesters (`omar@`, `yuki@`, `fatima@`, `peter@`, `chloe@`, `samuel@`, `ines@`).
 
-The login screen offers **one-click demo logins** (served from `GET /api/auth/demo-accounts`),
-so you can hop between roles instantly rather than typing credentials.
+Every portal offers **one-click demo logins** for the accounts that belong to it (served from
+`GET /api/auth/demo-accounts`, which now reports each account's portal), so you can hop between
+roles instantly rather than typing credentials.
 
 ### Seeded demo data
 
@@ -160,19 +193,25 @@ Run from the repository root:
 
 | Script | Description |
 |--------|-------------|
-| `npm run setup` | `npm install` + seed the database |
+| `npm run setup` | Install + generate the Prisma client + apply migrations + seed |
 | `npm run dev` | Run API + web dev server together (concurrently) |
 | `npm run dev:api` | API only (watch mode) |
 | `npm run dev:web` | Web dev server only |
+| `npm run db:dev` | Start the bundled local PostgreSQL cluster (`.pgdata/`) |
+| `npm run db:generate` | Regenerate the Prisma client after a schema change |
+| `npm run db:migrate` | Create + apply a migration while developing |
+| `npm run db:deploy` | Apply committed migrations (production / CI) |
+| `npm run db:studio` | Open Prisma Studio against `DATABASE_URL` |
 | `npm run seed` | Seed demo data |
-| `npm run reset` | Drop & re-seed the database from scratch |
-| `npm test` | Run the backend test suite (`node:test`) |
+| `npm run reset` | Truncate every table and re-seed |
+| `npm test` | Backend tests (`node:test`, needs `DATABASE_URL`) |
 | `npm run build` | Production build of the web client → `web/dist` |
 | `npm run preview` | Preview the built web client |
 | `npm start` | Run the API in production mode (serves `web/dist` if present) |
 
-> **Note:** the API scripts pass `--experimental-sqlite`, so you will see a
-> `ExperimentalWarning: SQLite is an experimental feature` line on startup. That is expected.
+> The Prisma schema lives in `server/prisma/schema.prisma` and the migrations in
+> `server/prisma/migrations/`. The old SQLite DDL file is gone — migrations are the single
+> source of truth for the schema.
 
 ---
 
@@ -306,6 +345,12 @@ Runs the backend suite with the Node built-in test runner:
 
 - `server/test/ai.test.js` — triage categorisation, urgency, safety flags
 - `server/test/assignment.test.js` — scoring, skill match, workload balancing
+- `server/test/auth.test.js` — register → sign out → sign in, email casing, wrong password,
+  duplicate signup, admin signup rejected, and the **portal matrix** (each post enters only
+  its own door) — the accounts it creates are deleted afterwards
+
+The API tests need a reachable `DATABASE_URL`. They create throwaway accounts with unique
+addresses, so a seeded demo workspace stays intact.
 
 ---
 
@@ -330,7 +375,7 @@ client-side routes, so the whole app runs on a single port. For a real deploymen
 | `JWT_SECRET` | `change-me-in-production` | Token signing secret (**change in prod**) |
 | `JWT_EXPIRES_IN` | `7d` | Token lifetime |
 | `CORS_ORIGIN` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed origins (comma-separated) |
-| `DB_FILE` | `server/data/fixflow.db` | SQLite file |
+| `DATABASE_URL` | — | PostgreSQL connection string (required) |
 | `UPLOAD_DIR` | `server/uploads` | Photo storage |
 | `MAX_UPLOAD_MB` | `10` | Max photo size |
 | `OPENAI_API_KEY` | _(empty)_ | Enables optional LLM blending |
@@ -345,9 +390,10 @@ client-side routes, so the whole app runs on a single port. For a real deploymen
 
 ### Option A — Netlify (frontend) + separately-hosted API ✅
 
-Netlify can only host the **static** React build. The Express + SQLite API needs a Node host
-with a persistent disk (render/railway/fly/VPS), because SQLite and uploaded photos are files
-on disk and Socket.IO needs a long-lived process.
+Netlify can only host the **static** React build. The Express API needs a Node host
+(Render/Railway/Fly/VPS) for Socket.IO's long-lived process and for the uploaded photos, and it
+needs a **PostgreSQL database** — hosted on Neon, Supabase, Render Postgres or RDS. (Uploaded
+files still live on disk, so mount a volume for `UPLOAD_DIR`.)
 
 **1. Deploy the API** (example: Render → *New → Web Service*)
 
@@ -359,11 +405,17 @@ on disk and Socket.IO needs a long-lived process.
 | Env `NODE_VERSION` | `22` |
 | Env `JWT_SECRET` | a long random string |
 | Env `CORS_ORIGIN` | `https://your-site.netlify.app` (your Netlify URL) |
-| Env `DB_FILE` | `/var/data/fixflow.db` |
+| Env `DATABASE_URL` | the Postgres connection string from your provider |
 | Env `UPLOAD_DIR` | `/var/data/uploads` |
 
-Add a **persistent disk** mounted at `/var/data` (otherwise the database and photos are wiped on
-every deploy/restart), then seed once from the service **Shell** tab with `npm run seed`.
+The database now lives outside the dyno, so no disk is needed for it — mount one at `/var/data`
+only so uploaded photos survive a restart. Apply the schema and seed once from the service
+**Shell** tab:
+
+```bash
+npm run db:deploy
+npm run seed
+```
 Your API is now live at e.g. `https://fixflow-api.onrender.com` — verify `/api/health`.
 
 **2. Deploy the frontend on Netlify**
@@ -398,7 +450,12 @@ service URL directly. No `VITE_API_URL` or CORS configuration is needed.
 
 ## 🛠️ Troubleshooting
 
-- **`ExperimentalWarning: SQLite`** — expected; the app uses Node's built-in `node:sqlite`.
+- **`Can't reach database server` / P1001** — the database URL is missing or the database is not
+  running. Start the bundled one with `npm run db:dev`, or point at a hosted Postgres.
+- **`The table does not exist` (P2021)** — migrations were never applied: `npm run db:deploy`.
+- **A 403 on sign-in saying "This account is a technician account…"** — wrong door. Reporters
+  sign in at `/login`, technicians at `/technician/login`, managers at `/manager/login`,
+  administrators at `/admin/login`.
 - **`EADDRINUSE` on port 4000/5173** — another instance is running. Kill it, or change `PORT`.
 - **Login returns 404 after deploying to Netlify** — Netlify hosts only the static app. Deploy the
   API separately and set `VITE_API_URL` on Netlify (see **Deployment** above).
@@ -407,14 +464,15 @@ service URL directly. No `VITE_API_URL` or CORS configuration is needed.
 - **"Account created, but I can't sign in afterwards"** — check these in order:
   1. `npm run reset` (and `npm run seed`) **wipe the users table**. Any account you registered
      before a reset is gone — sign up again, or use a seeded demo persona.
-  2. On a hosted API, the SQLite file must live on a **persistent disk** (`DB_FILE=/var/data/fixflow.db`).
-     Without one, every restart/redeploy ships a fresh container and your account disappears.
+  2. **`npm run reset` truncates the users table** — on a shared or hosted database, any account
+     created before the reset no longer exists. Your data now lives in PostgreSQL, so an ordinary
+     redeploy does not wipe it; only an explicit reset or a dropped database does.
   3. Register and sign in against the **same API**. If `VITE_API_URL` changed between visits, the
      account exists on the other host.
   4. Emails are stored lowercased and trimmed, so casing and stray spaces are not the problem;
      the password is matched exactly, spaces included.
 - **No demo data** — run `npm run reset` to rebuild the database.
-- **Node version error** — upgrade to Node ≥ 22.5 (`node:sqlite` requirement).
+- **Node version error** — upgrade to Node ≥ 22.5 (the generated Prisma client is TypeScript).
 
 ---
 

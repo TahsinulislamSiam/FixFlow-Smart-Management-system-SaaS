@@ -131,17 +131,17 @@ export function startServer({ port = config.port } = {}) {
   initRealtime(server);
 
   // Periodic SLA watchdog: marks breaches and pushes alerts.
-  const sweep = setInterval(() => {
+  const sweep = setInterval(async () => {
     try {
-      sweepSlaBreaches();
+      await sweepSlaBreaches();
     } catch (error) {
       console.error('[fixflow] SLA sweep failed:', error.message);
     }
   }, 60_000);
   sweep.unref?.();
-  setTimeout(() => {
+  setTimeout(async () => {
     try {
-      sweepSlaBreaches();
+      await sweepSlaBreaches();
     } catch {
       /* non-fatal */
     }
@@ -150,7 +150,7 @@ export function startServer({ port = config.port } = {}) {
   server.listen(port, () => {
     console.log(`\n  FixFlow API ready  →  http://localhost:${port}/api/health`);
     console.log(`  AI triage mode     →  ${config.ai.apiKey ? `llm+heuristic (${config.ai.model})` : 'heuristic (offline, deterministic)'}`);
-    console.log(`  Database           →  ${config.dbFile}\n`);
+    console.log(`  Database           →  PostgreSQL (${new URL(config.databaseUrl).host})\n`);
   });
 
   const shutdown = (signal) => () => {

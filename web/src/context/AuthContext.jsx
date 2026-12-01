@@ -51,9 +51,9 @@ export function AuthProvider({ children }) {
     bootstrap();
   }, [bootstrap]);
 
-  const login = useCallback(async (email, password) => {
+  const login = useCallback(async (email, password, portal) => {
     setError(null);
-    const result = await api.login(email, password);
+    const result = await api.login(email, password, portal);
     // Invalidate any bootstrap still in flight before storing the new session.
     generation.current += 1;
     tokenStore.set(result.token);

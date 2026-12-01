@@ -144,7 +144,11 @@ export function RegisterPage() {
             </Field>
           </div>
 
-          <Field label="I am joining as" error={errors.role}>
+          <Field
+            label="I am joining as"
+            error={errors.role}
+            hint="Public signup covers reporters and technicians. Manager and administrator accounts are created by an existing admin — they cannot be self-registered."
+          >
             <Select value={form.role} onChange={set('role')}>
               <option value="REQUESTER">Reporter — raise and track issues</option>
               <option value="TECHNICIAN">Technician — carry out and close jobs</option>
@@ -210,6 +214,31 @@ export function RegisterPage() {
             </Link>
           </p>
           <Pill tone="neutral">No credit card</Pill>
+        </div>
+
+        <div className="surface mt-4 p-4">
+          <p className="text-[11px] font-bold tracking-[0.14em] text-ink-300 uppercase">
+            Staff accounts
+          </p>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-ink-400">
+            Managers and administrators are invited by an administrator under{' '}
+            <span className="text-ink-200">Settings → User accounts</span>, then sign in through their
+            own portal:
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Link
+              to="/manager/login"
+              className="rounded-lg border border-ink-400/25 bg-white/3 px-2 py-1 text-[11px] text-ink-200 hover:border-brand-400/45 hover:text-white"
+            >
+              Manager sign-in
+            </Link>
+            <Link
+              to="/admin/login"
+              className="rounded-lg border border-ink-400/25 bg-white/3 px-2 py-1 text-[11px] text-ink-200 hover:border-brand-400/45 hover:text-white"
+            >
+              Administrator sign-in
+            </Link>
+          </div>
         </div>
       </div>
     </AuthLayout>

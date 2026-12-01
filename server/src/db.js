@@ -1,70 +1,125 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { config, ensureRuntimeDirs, ROOT_DIR } from './config.js';
-
-ensureRuntimeDirs();
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from './generated/prisma/client.ts';
+import { config } from './config.js';
 
 /**
- * FixFlow uses Node's built-in SQLite driver (`node:sqlite`, stable since
- * Node 24, available behind `--experimental-sqlite` on Node 22.5+).
- * That means no native compilation, no Prisma engine downloads — `npm install`
- * can never fail on a C++ toolchain.
+ * FixFlow data layer — PostgreSQL through Prisma 7 (driver adapter, no Rust
+ * engines).
  *
- * NOTE: node:sqlite has no boolean type, so booleans are stored as 0/1.
+ * The API's queries are written in plain SQL, so this module keeps the small
+ * `all / get / run / scalar / tx` surface the routes and services already use
+ * and runs them through Prisma. Two adjustments are made on the way:
+ *
+ *   1. SQLite used `?` placeholders; PostgreSQL wants `$1, $2, …`.
+ *   2. SQLite returned `{ changes, lastInsertRowid }` from a write; Postgres
+ *      returns rows, so writes are re-written to end with `RETURNING id`.
+ *
+ * The helpers are async, so every caller awaits them.
  */
-export const db = new DatabaseSync(config.dbFile, {
-  enableForeignKeyConstraints: true,
+
+const connectionString = config.databaseUrl;
+if (!connectionString) {
+  throw new Error(
+    'DATABASE_URL is not set. Point it at your PostgreSQL database (see .env.example) before starting FixFlow.',
+  );
+}
+
+const adapter = new PrismaPg({ connectionString });
+
+export const prisma = new PrismaClient({ adapter });
+
+/** `?` → `$1, $2, …` in the order the placeholders appear. */
+export function toPgPlaceholders(sql) {
+  let index = 0;
+  return sql.replace(/\?/g, () => `$${++index}`);
+}
+
+/**
+ * Postgres returns BIGINT for `count(*)` and NUMERIC for `avg()`, neither of
+ * which survives `JSON.stringify`. Normalise both to plain numbers, and turn
+ * the adapter's null-prototype rows into ordinary objects.
+ */
+function normaliseRow(row) {
+  if (row == null) return row;
+  const out = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (typeof value === 'bigint') out[key] = Number(value);
+    else if (typeof value === 'string' && /^-?\d+$/.test(value) && key.startsWith('count')) out[key] = Number(value);
+    else out[key] = value;
+  }
+  return out;
+}
+
+const statementVerb = (sql) => sql.trim().slice(0, 6).toUpperCase();
+
+async function queryRows(client, sql, params) {
+  const rows = await client.$queryRawUnsafe(toPgPlaceholders(sql), ...params);
+  return Array.isArray(rows) ? rows.map(normaliseRow) : [];
+}
+
+const stripTrailing = (sql) => sql.trim().replace(/;\s*$/, '');
+
+/** Write statement helper: returns `{ changes, lastInsertRowid }`. */
+async function executeWrite(client, sql, params) {
+  const verb = statementVerb(sql);
+  const text = stripTrailing(sql);
+
+  if (verb === 'INSERT' || verb === 'UPDATE' || verb === 'DELETE') {
+    // `RETURNING *` gives us both the affected row count and, for inserts, the
+    // new row (including its id) — the two things SQLite used to report.
+    // It is used instead of `RETURNING id` because `categories` is keyed by
+    // `key`, not by an integer id.
+    const rows = await queryRows(client, `${text} RETURNING *`, params);
+    return {
+      changes: rows.length,
+      lastInsertRowid: verb === 'INSERT' ? Number(rows[0]?.id ?? 0) : 0,
+    };
+  }
+
+  const changes = await client.$executeRawUnsafe(toPgPlaceholders(text), ...params);
+  return { changes: Number(changes), lastInsertRowid: 0 };
+}
+
+/** Helpers bound to a client (the pool, or a transaction). */
+export const makeRunner = (client) => ({
+  all: (sql, params = []) => queryRows(client, sql, params),
+  get: async (sql, params = []) => {
+    const rows = await queryRows(client, sql, params);
+    return rows[0];
+  },
+  run: (sql, params = []) => executeWrite(client, sql, params),
+  scalar: async (sql, params = []) => {
+    const rows = await queryRows(client, sql, params);
+    if (!rows.length) return null;
+    return Object.values(rows[0])[0] ?? null;
+  },
 });
 
-db.exec('PRAGMA journal_mode = WAL;');
-db.exec('PRAGMA synchronous = NORMAL;');
+/** Helpers bound to the connection pool (the default runner). */
+export const dbRunner = makeRunner(prisma);
+const runner = dbRunner;
 
-const schemaPath = path.join(ROOT_DIR, 'server', 'src', 'schema.sql');
-db.exec(fs.readFileSync(schemaPath, 'utf8'));
+/* --------------------------------------------------------------- query API */
 
-/** Convert a null-prototype SQLite row into a plain JS object. */
-const plain = (row) => (row == null ? row : { ...row });
+/** Every row. */
+export const all = (sql, params = []) => runner.all(sql, params);
 
-/** Run a query and return every row. */
-export function all(sql, params = []) {
-  return db.prepare(sql).all(...params).map(plain);
-}
+/** First row, or `undefined`. */
+export const get = (sql, params = []) => runner.get(sql, params);
 
-/** Run a query and return the first row (or undefined). */
-export function get(sql, params = []) {
-  return plain(db.prepare(sql).get(...params));
-}
+/** First column of the first row, or `null`. */
+export const scalar = (sql, params = []) => runner.scalar(sql, params);
 
-/** Run a statement, returning `{ changes, lastInsertRowid }`. */
-export function run(sql, params = []) {
-  const result = db.prepare(sql).run(...params);
-  return { changes: Number(result.changes), lastInsertRowid: Number(result.lastInsertRowid) };
-}
+/** Write statement → `{ changes, lastInsertRowid }`. */
+export const run = (sql, params = []) => runner.run(sql, params);
 
-/** Single scalar value helper. */
-export function scalar(sql, params = []) {
-  const row = db.prepare(sql).get(...params);
-  if (!row) return null;
-  return Object.values(row)[0];
-}
+/**
+ * Run `fn` inside a transaction. The callback receives transaction-bound
+ * helpers: `await tx(async (t) => { await t.run(...); await t.get(...); })`.
+ */
+export const tx = (fn) => prisma.$transaction((client) => fn(makeRunner(client)));
 
-/** Wrap a function in a transaction; rolls back on throw. */
-export function tx(fn) {
-  db.exec('BEGIN');
-  try {
-    const result = fn();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    try {
-      db.exec('ROLLBACK');
-    } catch {
-      /* already rolled back */
-    }
-    throw error;
-  }
-}
+/* ------------------------------------------------------------- utilities */
 
 /** Narrow select helper used by list endpoints (never interpolate user input). */
 export function placeholders(items) {
@@ -85,3 +140,6 @@ export function parseJson(value, fallback = []) {
 export const toBool = (value) => value === 1 || value === true;
 export const fromBool = (value) => (value ? 1 : 0);
 export const nowIso = () => new Date().toISOString();
+
+/** Close the pool (used by tests and graceful shutdown). */
+export const disconnect = () => prisma.$disconnect();

@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { db, all, get, run, nowIso, scalar } from './db.js';
+import { all, get, run, nowIso, scalar, disconnect } from './db.js';
 import { config } from './config.js';
 import { hashPassword } from './util/password.js';
 import { analyseHeuristic, computeSlaDueAt } from './services/ai.js';
@@ -51,8 +51,11 @@ const chance = (probability) => rand() < probability;
 
 /** ISO timestamp for `minutes` before now. */
 const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
-/** ISO timestamp for `minutes` after an ISO base. */
-const plusMinutes = (iso, minutes) => new Date(new Date(iso).getTime() + minutes * 60_000).toISOString();
+/** ISO timestamp for `minutes` after an ISO base, never in the future. */
+const plusMinutes = (iso, minutes) => {
+  const target = new Date(iso).getTime() + minutes * 60_000;
+  return new Date(Math.min(target, Date.now() - 60_000)).toISOString();
+};
 
 /* -------------------------------------------------------------------------- */
 /* Reference data                                                             */
@@ -240,7 +243,7 @@ const IMAGE_STYLE = {
   other: { glyph: '🔧', from: '#94a3b8', to: '#334155', label: 'Reported issue' },
 };
 
-function writePlaceholders() {
+async function writePlaceholders() {
   const files = {};
   for (const [key, style] of Object.entries(IMAGE_STYLE)) {
     const filename = `seed-${key}.svg`;
@@ -261,12 +264,12 @@ function writePlaceholders() {
 /* Seeding                                                                    */
 /* -------------------------------------------------------------------------- */
 
-function wipe() {
+async function wipe() {
   console.log('• Wiping existing data…');
-  for (const table of ['assignment_logs', 'ticket_events', 'ticket_attachments', 'comments', 'notifications', 'tickets', 'locations', 'categories', 'users']) {
-    db.exec(`DELETE FROM ${table};`);
-  }
-  db.exec(`DELETE FROM sqlite_sequence;`);
+  await run(
+    `TRUNCATE TABLE assignment_logs, ticket_events, ticket_attachments, comments,
+            notifications, tickets, locations, categories, users RESTART IDENTITY CASCADE`,
+  );
   if (fs.existsSync(config.uploadDir)) {
     for (const entry of fs.readdirSync(config.uploadDir)) {
       if (entry === '.gitkeep') continue;
@@ -275,8 +278,8 @@ function wipe() {
   }
 }
 
-function insertCategory(category) {
-  run(
+async function insertCategory(category) {
+  await run(
     `INSERT INTO categories (key, name, icon, default_priority, sla_hours, description) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT(key) DO UPDATE SET name = excluded.name, icon = excluded.icon,
        default_priority = excluded.default_priority, sla_hours = excluded.sla_hours, description = excluded.description`,
@@ -286,13 +289,13 @@ function insertCategory(category) {
 
 const AVATARS = ['#6366f1', '#0ea5e9', '#14b8a6', '#f59e0b', '#ef4444', '#a855f7', '#22c55e', '#ec4899', '#f97316', '#06b6d4', '#84cc16', '#d946ef'];
 
-function insertUsers() {
+async function insertUsers() {
   const password = hashPassword(process.env.DEMO_PASSWORD ?? 'FixFlow123!');
   const ids = { admins: [], managers: [], technicians: [], requesters: [] };
   let colorIndex = 0;
 
   for (const person of [...STAFF, ...REQUESTERS.map((r) => ({ ...r, role: 'REQUESTER', level: 'JUNIOR', skills: [] }))]) {
-    const { lastInsertRowid } = run(
+    const { lastInsertRowid } = await run(
       `INSERT INTO users (name, email, password_hash, role, level, phone, title, department, zone, skills, is_available, avatar_color, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
@@ -321,10 +324,10 @@ function insertUsers() {
   return ids;
 }
 
-function insertLocations() {
+async function insertLocations() {
   const ids = [];
   for (const location of LOCATIONS) {
-    const { lastInsertRowid } = run(
+    const { lastInsertRowid } = await run(
       `INSERT INTO locations (name, building, floor, zone, address, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [location.name, location.building, location.floor, location.zone, location.address, location.lat, location.lng],
     );
@@ -338,8 +341,8 @@ function nextCode(index) {
   return `FF-${year}-${String(index).padStart(4, '0')}`;
 }
 
-function insertTicket({ index, issue, analysis, priority, category, status, assigneeId, slaDueAt, createdAt, updatedAt, priorityOverridden, attachments, images }) {
-  const { lastInsertRowid } = run(
+async function insertTicket({ index, issue, analysis, priority, category, status, assigneeId, slaDueAt, createdAt, updatedAt, priorityOverridden, attachments, images }) {
+  const { lastInsertRowid } = await run(
     `INSERT INTO tickets (
        code, title, description, category, priority, status, requester_id, assignee_id, location_id, location_text,
        latitude, longitude, ai_summary, ai_confidence, ai_tags, ai_flags, ai_urgency, ai_estimated_hours, ai_model, ai_source,
@@ -380,16 +383,16 @@ function insertTicket({ index, issue, analysis, priority, category, status, assi
   return Number(lastInsertRowid);
 }
 
-function addEvent(ticketId, { actorId = null, type, message = null, fromValue = null, toValue = null, meta = null, at }) {
-  run(
+async function addEvent(ticketId, { actorId = null, type, message = null, fromValue = null, toValue = null, meta = null, at }) {
+  await run(
     `INSERT INTO ticket_events (ticket_id, actor_id, type, message, from_value, to_value, meta, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [ticketId, actorId, type, message, fromValue, toValue, meta ? JSON.stringify(meta) : null, at],
   );
 }
 
-function addComment(ticketId, { authorId, body, internal = false, at }) {
-  run('INSERT INTO comments (ticket_id, author_id, body, is_internal, created_at) VALUES (?, ?, ?, ?, ?)', [
+async function addComment(ticketId, { authorId, body, internal = false, at }) {
+  await run('INSERT INTO comments (ticket_id, author_id, body, is_internal, created_at) VALUES (?, ?, ?, ?, ?)', [
     ticketId,
     authorId,
     body,
@@ -398,16 +401,16 @@ function addComment(ticketId, { authorId, body, internal = false, at }) {
   ]);
 }
 
-function addAttachment(ticketId, { uploaderId, image, phase, at }) {
-  run(
+async function addAttachment(ticketId, { uploaderId, image, phase, at }) {
+  await run(
     `INSERT INTO ticket_attachments (ticket_id, uploader_id, url, filename, mime, size, phase, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [ticketId, uploaderId, image.url, image.filename, image.mime, image.size, phase, at],
   );
 }
 
-function main() {
-  const existing = Number(scalar('SELECT COUNT(*) FROM users') ?? 0);
+async function main() {
+  const existing = Number(await scalar('SELECT COUNT(*) FROM users') ?? 0);
   if (existing > 0 && !RESET) {
     console.log('• Database already contains data. Use `npm run reset` to wipe and reseed.');
     return;
@@ -415,12 +418,12 @@ function main() {
   if (RESET) wipe();
 
   console.log('• Seeding reference data…');
-  for (const category of CATEGORIES) insertCategory(category);
-  const images = writePlaceholders();
-  const user = insertUsers();
-  const locations = insertLocations();
+  for (const category of CATEGORIES) await insertCategory(category);
+  const images = await writePlaceholders();
+  const user = await insertUsers();
+  const locations = await insertLocations();
 
-  const technicians = all(`SELECT id, name, skills, is_available FROM users WHERE role = 'TECHNICIAN'`);
+  const technicians = await all(`SELECT id, name, skills, is_available FROM users WHERE role = 'TECHNICIAN'`);
   const allRequesters = [...user.requesters, ...user.managers, ...user.admins];
   const staffActors = [...user.managers, ...user.admins];
 
@@ -483,9 +486,11 @@ function main() {
       const pool = candidates.length ? candidates : technicians;
       const chosen = pool[Math.floor(rand() * pool.length)];
       assigneeId = chosen.id;
-      const ranked = rankTechnicians(
-        { category, priority, zone: location.zone, building: location.building },
-        { limit: 25, includeUnavailable: true },
+      const ranked = (
+        await rankTechnicians(
+          { category, priority, zone: location.zone, building: location.building },
+          { limit: 25, includeUnavailable: true },
+        )
       ).find((entry) => entry.technician.id === chosen.id);
       assignmentScore = ranked?.score ?? null;
       assignmentReasons = ranked?.reasons ?? [];
@@ -508,7 +513,7 @@ function main() {
 
     const updatedAt = closedAt ?? resolvedAt ?? (status === 'ON_HOLD' ? plusMinutes(firstResponseAt, int(120, 900)) : firstResponseAt);
 
-    const ticketId = insertTicket({
+    const ticketId = await insertTicket({
       index,
       issue: { ...issue, requesterId, locationId, locationName: location.name, lat: location.lat, lng: location.lng },
       analysis,
@@ -523,17 +528,17 @@ function main() {
     });
 
     if (breached || openBreached) {
-      run('UPDATE tickets SET sla_breached = ? WHERE id = ?', [breached || openBreached ? 1 : 0, ticketId]);
+      await run('UPDATE tickets SET sla_breached = ? WHERE id = ?', [breached || openBreached ? 1 : 0, ticketId]);
     }
 
     // 6. Reconstruct the audit trail in chronological order.
-    addEvent(ticketId, {
+    await addEvent(ticketId, {
       actorId: requesterId,
       type: 'CREATED',
       message: `Ticket raised (AI triage: ${analysis.categoryLabel}, urgency ${analysis.urgency}/100)`,
       at: createdAt,
     });
-    addEvent(ticketId, {
+    await addEvent(ticketId, {
       actorId: null,
       type: 'AI_TRIAGE',
       message: analysis.summary,
@@ -550,7 +555,7 @@ function main() {
     });
 
     if (priorityOverridden) {
-      addEvent(ticketId, {
+      await addEvent(ticketId, {
         actorId: pick(staffActors),
         type: 'PRIORITY_CHANGED',
         message: 'priority changed',
@@ -561,7 +566,7 @@ function main() {
     }
 
     if (assigneeId) {
-      addEvent(ticketId, {
+      await addEvent(ticketId, {
         actorId: null,
         type: 'ASSIGNED',
         message: `Auto-assigned — ${assignmentReasons.slice(0, 2).join('; ') || 'best available fit'}`,
@@ -569,12 +574,12 @@ function main() {
         at: plusMinutes(createdAt, 2),
         meta: { score: assignmentScore, mode: 'AUTO', reasons: assignmentReasons },
       });
-      run(
+      await run(
         `INSERT INTO assignment_logs (ticket_id, technician_id, score, mode, reasons, created_at) VALUES (?, ?, ?, 'AUTO', ?, ?)`,
         [ticketId, assigneeId, assignmentScore, JSON.stringify(assignmentReasons), plusMinutes(createdAt, 2)],
       );
     } else {
-      addEvent(ticketId, { actorId: null, type: 'ASSIGNMENT_DEFERRED', message: 'Waiting in the manager queue for routing', at: plusMinutes(createdAt, 2) });
+      await addEvent(ticketId, { actorId: null, type: 'ASSIGNMENT_DEFERRED', message: 'Waiting in the manager queue for routing', at: plusMinutes(createdAt, 2) });
     }
 
     // Status timeline
@@ -591,7 +596,7 @@ function main() {
     let previous = 'NEW';
     for (const next of timeline) {
       cursor = plusMinutes(cursor, int(20, Math.max(60, Math.round(slaWindowMinutes * 0.3))));
-      addEvent(ticketId, {
+      await addEvent(ticketId, {
         actorId: next === 'CLOSED' ? requesterId : (next === 'CANCELLED' ? requesterId : (assigneeId ?? pick(staffActors))),
         type: 'STATUS_CHANGED',
         message: next === 'RESOLVED' ? pick(RESOLUTION_NOTES) : `Status moved to ${next.replace(/_/g, ' ').toLowerCase()}`,
@@ -603,7 +608,7 @@ function main() {
     }
 
     if (breached || openBreached) {
-      addEvent(ticketId, {
+      await addEvent(ticketId, {
         actorId: null,
         type: 'SLA_BREACH',
         message: 'SLA target passed without resolution',
@@ -614,14 +619,14 @@ function main() {
 
     // 7. Conversation.
     if (assigneeId && chance(0.75)) {
-      addComment(ticketId, {
+      await addComment(ticketId, {
         authorId: assigneeId,
         body: pick(STAFF_REPLIES),
         at: plusMinutes(firstResponseAt, int(1, 30)),
       });
     }
     if (chance(0.35)) {
-      addComment(ticketId, {
+      await addComment(ticketId, {
         authorId: pick(staffActors),
         body: pick(INTERNAL_NOTES),
         internal: true,
@@ -629,7 +634,7 @@ function main() {
       });
     }
     if (isFinished && chance(0.45)) {
-      addComment(ticketId, {
+      await addComment(ticketId, {
         authorId: requesterId,
         body: pick(REQUESTER_REPLIES),
         at: plusMinutes(resolvedAt, int(30, 900)),
@@ -639,17 +644,17 @@ function main() {
     // 8. Photos (report + proof of resolution).
     const image = images[category] ?? images.other;
     if (chance(0.7)) {
-      addAttachment(ticketId, { uploaderId: requesterId, image, phase: 'REPORT', at: plusMinutes(createdAt, 1) });
-      addEvent(ticketId, { actorId: requesterId, type: 'ATTACHMENT', message: 'Uploaded 1 file', at: plusMinutes(createdAt, 1) });
+      await addAttachment(ticketId, { uploaderId: requesterId, image, phase: 'REPORT', at: plusMinutes(createdAt, 1) });
+      await addEvent(ticketId, { actorId: requesterId, type: 'ATTACHMENT', message: 'Uploaded 1 file', at: plusMinutes(createdAt, 1) });
     }
     if (isFinished && chance(0.5)) {
-      addAttachment(ticketId, { uploaderId: assigneeId, image: images[category] ?? images.other, phase: 'RESOLUTION', at: plusMinutes(resolvedAt, 5) });
-      addEvent(ticketId, { actorId: assigneeId, type: 'ATTACHMENT', message: 'Uploaded 1 file as proof of resolution', at: plusMinutes(resolvedAt, 5) });
+      await addAttachment(ticketId, { uploaderId: assigneeId, image: images[category] ?? images.other, phase: 'RESOLUTION', at: plusMinutes(resolvedAt, 5) });
+      await addEvent(ticketId, { actorId: assigneeId, type: 'ATTACHMENT', message: 'Uploaded 1 file as proof of resolution', at: plusMinutes(resolvedAt, 5) });
     }
 
     // 9. First response stamp.
     if (status !== 'NEW') {
-      run('UPDATE tickets SET first_response_at = ?, resolved_at = ?, closed_at = ? WHERE id = ?', [
+      await run('UPDATE tickets SET first_response_at = ?, resolved_at = ?, closed_at = ? WHERE id = ?', [
         firstResponseAt,
         resolvedAt,
         closedAt,
@@ -664,7 +669,7 @@ function main() {
   // Notifications: a believable unread inbox for the demo personas.
   // ------------------------------------------------------------------------
   console.log('• Generating notifications…');
-  const recent = all(
+  const recent = await all(
     `SELECT t.id, t.code, t.title, t.priority, t.status, t.assignee_id, t.requester_id, t.sla_due_at, t.created_at
        FROM tickets t ORDER BY t.created_at DESC LIMIT 14`,
   );
@@ -672,7 +677,7 @@ function main() {
   for (const ticket of recent) {
     const isSevere = ticket.priority === 'CRITICAL' || ticket.priority === 'HIGH';
     if (ticket.assignee_id) {
-      run(
+      await run(
         `INSERT INTO notifications (user_id, title, body, kind, ticket_id, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           ticket.assignee_id,
@@ -686,7 +691,7 @@ function main() {
         ],
       );
     }
-    run(
+    await run(
       `INSERT INTO notifications (user_id, title, body, kind, ticket_id, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         ticket.requester_id,
@@ -701,10 +706,10 @@ function main() {
     );
   }
 
-  const breachedTickets = all(`SELECT id, code, title, priority FROM tickets WHERE sla_breached = 1 LIMIT 5`);
+  const breachedTickets = await all(`SELECT id, code, title, priority FROM tickets WHERE sla_breached = 1 LIMIT 5`);
   for (const ticket of breachedTickets) {
     for (const managerId of [...user.managers, ...user.admins]) {
-      run(
+      await run(
         `INSERT INTO notifications (user_id, title, body, kind, ticket_id, link, is_read, created_at) VALUES (?, ?, ?, 'CRITICAL', ?, ?, 0, ?)`,
         [managerId, `⏰ SLA breached on ${ticket.code}`, `${ticket.priority} priority: ${ticket.title}`, ticket.id, `/tickets/${ticket.id}`, minutesAgo(int(10, 600))],
       );
@@ -712,24 +717,24 @@ function main() {
   }
 
   // Always leave the admin with a couple of unread items so the bell badge shows.
-  run(
+  await run(
     `INSERT INTO notifications (user_id, title, body, kind, is_read, created_at) VALUES (?, ?, ?, 'INFO', 0, ?)`,
     [user.admins[0], 'Welcome to FixFlow 👋', 'This demo workspace is seeded with 3 weeks of maintenance history. Explore the dashboard, the SLA board and the AI triage panel.', minutesAgo(5)],
   );
 
   // ------------------------------------------------------------------------
   const summary = {
-    users: Number(scalar('SELECT COUNT(*) FROM users') ?? 0),
-    technicians: Number(scalar(`SELECT COUNT(*) FROM users WHERE role = 'TECHNICIAN'`) ?? 0),
-    categories: Number(scalar('SELECT COUNT(*) FROM categories') ?? 0),
-    locations: Number(scalar('SELECT COUNT(*) FROM locations') ?? 0),
-    tickets: Number(scalar('SELECT COUNT(*) FROM tickets') ?? 0),
+    users: Number(await scalar('SELECT COUNT(*) FROM users') ?? 0),
+    technicians: Number(await scalar(`SELECT COUNT(*) FROM users WHERE role = 'TECHNICIAN'`) ?? 0),
+    categories: Number(await scalar('SELECT COUNT(*) FROM categories') ?? 0),
+    locations: Number(await scalar('SELECT COUNT(*) FROM locations') ?? 0),
+    tickets: Number(await scalar('SELECT COUNT(*) FROM tickets') ?? 0),
     resolved: resolvedCount,
     breached: breachedCount,
-    comments: Number(scalar('SELECT COUNT(*) FROM comments') ?? 0),
-    events: Number(scalar('SELECT COUNT(*) FROM ticket_events') ?? 0),
-    attachments: Number(scalar('SELECT COUNT(*) FROM ticket_attachments') ?? 0),
-    notifications: Number(scalar('SELECT COUNT(*) FROM notifications') ?? 0),
+    comments: Number(await scalar('SELECT COUNT(*) FROM comments') ?? 0),
+    events: Number(await scalar('SELECT COUNT(*) FROM ticket_events') ?? 0),
+    attachments: Number(await scalar('SELECT COUNT(*) FROM ticket_attachments') ?? 0),
+    notifications: Number(await scalar('SELECT COUNT(*) FROM notifications') ?? 0),
   };
 
   console.log('\n  ✅ Seed complete\n');
@@ -743,4 +748,6 @@ function main() {
   console.log('     hannah@fixflow.dev     → REQUESTER\n');
 }
 
-main();
+await main();
+await disconnect();
+console.log('Database connection closed.');

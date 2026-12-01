@@ -1,4 +1,4 @@
-import { all, get, run, scalar, tx, parseJson, nowIso } from '../db.js';
+import { all, get, run, scalar, tx, parseJson, nowIso, dbRunner } from '../db.js';
 import { ApiError } from '../util/http.js';
 import { analyse, computeSlaDueAt } from './ai.js';
 import { pickBestTechnician, rankTechnicians, ticketForScoring } from './assignment.js';
@@ -222,11 +222,11 @@ function buildFilters({ user, query }) {
     where.push("t.ai_flags != '[]' AND t.ai_flags IS NOT NULL");
   }
   if (query.sla === 'breached') {
-    where.push("t.sla_due_at IS NOT NULL AND t.status NOT IN ('RESOLVED', 'CLOSED', 'CANCELLED') AND datetime(t.sla_due_at) < datetime('now')");
+    where.push("t.sla_due_at IS NOT NULL AND t.status NOT IN ('RESOLVED', 'CLOSED', 'CANCELLED') AND t.sla_due_at::timestamptz < now()");
   } else if (query.sla === 'at_risk') {
-    where.push("t.sla_due_at IS NOT NULL AND t.status NOT IN ('RESOLVED', 'CLOSED', 'CANCELLED') AND datetime(t.sla_due_at) BETWEEN datetime('now') AND datetime('now', '+3 hours')");
+    where.push("t.sla_due_at IS NOT NULL AND t.status NOT IN ('RESOLVED', 'CLOSED', 'CANCELLED') AND t.sla_due_at::timestamptz BETWEEN now() AND now() + interval '3 hours'");
   } else if (query.sla === 'on_track') {
-    where.push("(t.sla_due_at IS NULL OR t.status IN ('RESOLVED', 'CLOSED', 'CANCELLED') OR datetime(t.sla_due_at) > datetime('now', '+3 hours'))");
+    where.push("(t.sla_due_at IS NULL OR t.status IN ('RESOLVED', 'CLOSED', 'CANCELLED') OR t.sla_due_at::timestamptz > now() + interval '3 hours')");
   }
   if (query.from) {
     where.push('t.created_at >= ?');
@@ -253,16 +253,16 @@ const SORTS = {
   sla: 't.sla_due_at IS NULL, t.sla_due_at ASC',
 };
 
-export function listTickets({ user, query }) {
+export async function listTickets({ user, query }) {
   const page = Math.max(1, Number.parseInt(query.page ?? '1', 10) || 1);
   const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit ?? '20', 10) || 20));
   const offset = (page - 1) * limit;
 
   const { clause, params } = buildFilters({ user, query });
-  const total = scalar(`SELECT COUNT(*) FROM tickets t LEFT JOIN locations l ON l.id = t.location_id ${clause}`, params);
+  const total = await scalar(`SELECT COUNT(*) FROM tickets t LEFT JOIN locations l ON l.id = t.location_id ${clause}`, params);
   const order = SORTS[query.sort] ?? SORTS.newest;
 
-  const rows = all(`${LIST_SELECT} ${clause} ORDER BY ${order} LIMIT ? OFFSET ?`, [...params, limit, offset]);
+  const rows = await all(`${LIST_SELECT} ${clause} ORDER BY ${order} LIMIT ? OFFSET ?`, [...params, limit, offset]);
 
   return {
     data: rows.map(serialiseTicket),
@@ -270,23 +270,23 @@ export function listTickets({ user, query }) {
   };
 }
 
-export function getTicketRow(id) {
-  return get(`${LIST_SELECT} WHERE t.id = ?`, [Number(id)]);
+export async function getTicketRow(id) {
+  return await get(`${LIST_SELECT} WHERE t.id = ?`, [Number(id)]);
 }
 
-export function getTicketDetail(id, user) {
-  const row = getTicketRow(id);
+export async function getTicketDetail(id, user) {
+  const row = await getTicketRow(id);
   assertCanView(row, user);
   const ticket = serialiseTicket(row);
 
-  const attachments = all(
+  const attachments = await all(
     `SELECT at.*, u.name AS uploader_name FROM ticket_attachments at
        LEFT JOIN users u ON u.id = at.uploader_id
       WHERE at.ticket_id = ? ORDER BY at.created_at ASC`,
     [ticket.id],
   );
 
-  const comments = all(
+  const comments = await all(
     `SELECT c.*, u.name AS author_name, u.role AS author_role, u.avatar_color AS author_color
        FROM comments c JOIN users u ON u.id = c.author_id
       WHERE c.ticket_id = ? ${canSeeInternal(user) ? '' : 'AND c.is_internal = 0'}
@@ -294,14 +294,14 @@ export function getTicketDetail(id, user) {
     [ticket.id],
   );
 
-  const events = all(
+  const events = await all(
     `SELECT e.*, u.name AS actor_name FROM ticket_events e
        LEFT JOIN users u ON u.id = e.actor_id
       WHERE e.ticket_id = ? ORDER BY e.created_at ASC, e.id ASC`,
     [ticket.id],
   );
 
-  const assignmentLogs = all(
+  const assignmentLogs = await all(
     `SELECT al.*, u.name AS technician_name FROM assignment_logs al
        LEFT JOIN users u ON u.id = al.technician_id
       WHERE al.ticket_id = ? ORDER BY al.created_at DESC`,
@@ -322,12 +322,12 @@ export function getTicketDetail(id, user) {
 }
 
 /** Suggested technicians (with score explanations) for the assign dialog. */
-export function assignmentSuggestions(ticketId, user) {
-  const row = getTicketRow(ticketId);
+export async function assignmentSuggestions(ticketId, user) {
+  const row = await getTicketRow(ticketId);
   assertCanView(row, user);
   if (!isStaff(user)) throw ApiError.forbidden('Only managers can view assignment suggestions.');
-  const scoringTicket = ticketForScoring(ticketId);
-  return rankTechnicians(scoringTicket, { limit: 8, includeUnavailable: true }).map((entry) => ({
+  const scoringTicket = await ticketForScoring(ticketId);
+  return await rankTechnicians(scoringTicket, { limit: 8, includeUnavailable: true }).map((entry) => ({
     technician: {
       id: entry.technician.id,
       name: entry.technician.name,
@@ -350,8 +350,8 @@ export function assignmentSuggestions(ticketId, user) {
 /* Events & audit trail                                                       */
 /* -------------------------------------------------------------------------- */
 
-function recordEvent(ticketId, { actorId, type, message, fromValue, toValue, meta }) {
-  run(
+export async function recordEvent(ticketId, { actorId, type, message, fromValue, toValue, meta }, t = dbRunner) {
+  await t.run(
     `INSERT INTO ticket_events (ticket_id, actor_id, type, message, from_value, to_value, meta, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [ticketId, actorId ?? null, type, message ?? null, fromValue ?? null, toValue ?? null, meta ? JSON.stringify(meta) : null, nowIso()],
@@ -362,24 +362,24 @@ function recordEvent(ticketId, { actorId, type, message, fromValue, toValue, met
 /* Writes                                                                     */
 /* -------------------------------------------------------------------------- */
 
-function nextTicketCode() {
+export async function nextTicketCode(t = dbRunner) {
   const year = new Date().getUTCFullYear();
-  const count = Number(scalar('SELECT COUNT(*) FROM tickets WHERE code LIKE ?', [`FF-${year}-%`]) ?? 0);
+  const count = Number((await t.scalar('SELECT COUNT(*) FROM tickets WHERE code LIKE ?', [`FF-${year}-%`])) ?? 0);
   let sequence = count + 1;
   let code = `FF-${year}-${String(sequence).padStart(4, '0')}`;
   // Defensive: keep incrementing if a code already exists (e.g. after deletions).
-  while (scalar('SELECT 1 FROM tickets WHERE code = ?', [code])) {
+  while (await t.scalar('SELECT 1 FROM tickets WHERE code = ?', [code])) {
     sequence += 1;
     code = `FF-${year}-${String(sequence).padStart(4, '0')}`;
   }
   return code;
 }
 
-function insertAttachments(ticketId, files, uploaderId, phase = 'REPORT') {
+export async function insertAttachments(ticketId, files, uploaderId, phase = 'REPORT', t = dbRunner) {
   const saved = [];
   for (const file of files ?? []) {
     const url = `/uploads/${file.filename}`;
-    run(
+    await t.run(
       `INSERT INTO ticket_attachments (ticket_id, uploader_id, url, filename, mime, size, phase, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [ticketId, uploaderId, url, file.originalname, file.mimetype, file.size, phase, nowIso()],
@@ -407,9 +407,9 @@ export async function createTicket({ user, input, files = [] }) {
   const priority = input.priority && input.priority !== 'auto' ? input.priority : analysis.priority;
   const slaDueAt = computeSlaDueAt(category, priority, createdAt);
 
-  const ticket = tx(() => {
-    const code = nextTicketCode();
-    const { lastInsertRowid } = run(
+  const ticket = await tx(async (t) => {
+    const code = await nextTicketCode(t);
+    const { lastInsertRowid } = await t.run(
       `INSERT INTO tickets (
          code, title, description, category, priority, status,
          requester_id, location_id, location_text, latitude, longitude,
@@ -444,14 +444,14 @@ export async function createTicket({ user, input, files = [] }) {
     );
     const ticketId = lastInsertRowid;
 
-    insertAttachments(ticketId, files, user.id, 'REPORT');
+    await insertAttachments(ticketId, files, user.id, 'REPORT', t);
 
-    recordEvent(ticketId, {
+    await recordEvent(ticketId, {
       actorId: user.id,
       type: 'CREATED',
       message: `Ticket raised (${analysis.source === 'llm' ? 'AI + LLM' : 'AI'} triage: ${analysis.categoryLabel}, urgency ${analysis.urgency}/100)`,
-    });
-    recordEvent(ticketId, {
+    }, t);
+    await recordEvent(ticketId, {
       actorId: null,
       type: 'AI_TRIAGE',
       message: analysis.summary,
@@ -464,26 +464,26 @@ export async function createTicket({ user, input, files = [] }) {
         drivers: analysis.drivers,
         model: analysis.model,
       },
-    });
+    }, t);
 
     return { id: ticketId, code, category, priority };
   });
 
   // --- auto-assignment (outside the insert tx, still synchronous work) -----
-  const scoringTicket = { ...ticketForScoring(ticket.id) };
-  const best = pickBestTechnician(scoringTicket);
+  const scoringTicket = { ...(await ticketForScoring(ticket.id)) };
+  const best = await pickBestTechnician(scoringTicket);
 
   if (best && !best.deferred) {
-    assignTicket(ticket.id, { assigneeId: best.technician.id, mode: 'AUTO', actor: null, score: best.score, reasons: best.reasons });
+    await assignTicket(ticket.id, { assigneeId: best.technician.id, mode: 'AUTO', actor: null, score: best.score, reasons: best.reasons });
   } else {
     if (best?.deferred) {
-      recordEvent(ticket.id, {
+      await recordEvent(ticket.id, {
         actorId: null,
         type: 'ASSIGNMENT_DEFERRED',
         message: 'No technician with the exact trade is free — routed to the manager queue.',
       });
     }
-    notifyMany(managerIds(), {
+    await notifyMany(await managerIds(), {
       title: `New ${priority} ${category.replace(/_/g, ' ')} ticket needs routing`,
       body: `${ticket.code} — ${input.title}`,
       kind: priority === 'CRITICAL' ? 'CRITICAL' : 'WARNING',
@@ -491,7 +491,7 @@ export async function createTicket({ user, input, files = [] }) {
       link: `/tickets/${ticket.id}`,
     });
     // Nudge the trades that could cover it, so someone can self-serve.
-    notifyMany(technicianIdsForCategory(category), {
+    await notifyMany(await technicianIdsForCategory(category), {
       title: `Unassigned ${category.replace(/_/g, ' ')} job in the queue`,
       body: `${ticket.code} — ${input.title}`,
       kind: 'INFO',
@@ -501,13 +501,13 @@ export async function createTicket({ user, input, files = [] }) {
   }
 
   if (analysis.flags.length) {
-    recordEvent(ticket.id, {
+    await recordEvent(ticket.id, {
       actorId: null,
       type: 'SAFETY_FLAG',
       message: `Safety signals detected: ${analysis.flags.join(', ')}`,
     });
     if (ticket.priority === 'CRITICAL') {
-      notifyMany(managerIds(), {
+      await notifyMany(await managerIds(), {
         title: `⚠ Safety-critical ticket ${ticket.code}`,
         body: analysis.summary,
         kind: 'CRITICAL',
@@ -517,15 +517,15 @@ export async function createTicket({ user, input, files = [] }) {
     }
   }
 
-  const fresh = getTicketRow(ticket.id);
+  const fresh = await getTicketRow(ticket.id);
   emitTicketUpdate(fresh, [fresh.requester_id, fresh.assignee_id]);
   emitToBoard('stats:dirty', { reason: 'ticket:created' });
-  return getTicketDetail(ticket.id, user);
+  return await getTicketDetail(ticket.id, user);
 }
 
 /** Update editable fields (managers/owner-of-open-ticket). */
-export function updateTicket(id, patch, actor) {
-  const row = getTicketRow(id);
+export async function updateTicket(id, patch, actor) {
+  const row = await getTicketRow(id);
   assertCanView(row, actor);
   if (!isStaff(actor) && row.requester_id !== actor.id) {
     throw ApiError.forbidden('Only the reporter or a manager can edit this ticket.');
@@ -560,16 +560,16 @@ export function updateTicket(id, patch, actor) {
     changes.push({ field: 'priority', from: row.priority, to: patch.priority });
   }
 
-  if (!fields.length) return getTicketDetail(id, actor);
+  if (!fields.length) return await getTicketDetail(id, actor);
 
   fields.push('updated_at = ?');
   params.push(nowIso(), id);
-  run(`UPDATE tickets SET ${fields.join(', ')} WHERE id = ?`, params);
+  await run(`UPDATE tickets SET ${fields.join(', ')} WHERE id = ?`, params);
 
   for (const change of changes) {
     const type =
       change.field === 'priority' ? 'PRIORITY_CHANGED' : change.field === 'category' ? 'CATEGORY_CHANGED' : 'UPDATED';
-    recordEvent(id, {
+    await recordEvent(id, {
       actorId: actor.id,
       type,
       message: `${change.field} changed`,
@@ -578,9 +578,9 @@ export function updateTicket(id, patch, actor) {
     });
   }
 
-  const fresh = getTicketRow(id);
+  const fresh = await getTicketRow(id);
   emitTicketUpdate(fresh, [fresh.requester_id, fresh.assignee_id]);
-  notifyMany([fresh.requester_id, fresh.assignee_id].filter((uid) => uid && uid !== actor.id), {
+  await notifyMany([fresh.requester_id, fresh.assignee_id].filter((uid) => uid && uid !== actor.id), {
     title: `Ticket ${fresh.code} was updated`,
     body: `${actor.name} changed ${changes.map((c) => c.field).join(', ')}.`,
     kind: 'INFO',
@@ -588,17 +588,17 @@ export function updateTicket(id, patch, actor) {
     link: `/tickets/${fresh.id}`,
   });
 
-  return getTicketDetail(id, actor);
+  return await getTicketDetail(id, actor);
 }
 
 /** Status transition with workflow validation, SLA stamps and notifications. */
-export function changeStatus(id, { status, note }, actor) {
-  const row = getTicketRow(id);
+export async function changeStatus(id, { status, note }, actor) {
+  const row = await getTicketRow(id);
   assertCanView(row, actor);
 
   const target = String(status).toUpperCase();
   if (!STATUSES.includes(target)) throw ApiError.badRequest(`Unknown status "${status}".`);
-  if (target === row.status) return getTicketDetail(id, actor);
+  if (target === row.status) return await getTicketDetail(id, actor);
 
   const allowed = TRANSITIONS[row.status] ?? [];
   if (!allowed.includes(target)) {
@@ -613,8 +613,8 @@ export function changeStatus(id, { status, note }, actor) {
   }
   if (actor.role === 'TECHNICIAN' && !row.assignee_id && ['ASSIGNED', 'IN_PROGRESS', 'RESOLVED'].includes(target)) {
     // Self-serve pickup from the open queue.
-    run('UPDATE tickets SET assignee_id = ?, updated_at = ? WHERE id = ?', [actor.id, nowIso(), id]);
-    recordEvent(id, { actorId: actor.id, type: 'ASSIGNED', message: 'Self-assigned from the open queue', toValue: actor.name });
+    await run('UPDATE tickets SET assignee_id = ?, updated_at = ? WHERE id = ?', [actor.id, nowIso(), id]);
+    await recordEvent(id, { actorId: actor.id, type: 'ASSIGNED', message: 'Self-assigned from the open queue', toValue: actor.name });
   }
 
   const now = nowIso();
@@ -638,14 +638,14 @@ export function changeStatus(id, { status, note }, actor) {
     params.push(computeSlaDueAt(row.category, row.priority, now));
   }
   if (CLOSED_STATUSES.includes(target)) {
-    fields.push('sla_breached = CASE WHEN sla_due_at IS NOT NULL AND datetime(sla_due_at) < datetime(?) THEN 1 ELSE sla_breached END');
+    fields.push('sla_breached = CASE WHEN sla_due_at IS NOT NULL AND sla_due_at::timestamptz < ?::timestamptz THEN 1 ELSE sla_breached END');
     params.push(now);
   }
 
   params.push(id);
-  run(`UPDATE tickets SET ${fields.join(', ')} WHERE id = ?`, params);
+  await run(`UPDATE tickets SET ${fields.join(', ')} WHERE id = ?`, params);
 
-  recordEvent(id, {
+  await recordEvent(id, {
     actorId: actor.id,
     type: target === 'IN_PROGRESS' && CLOSED_STATUSES.includes(row.status) ? 'REOPENED' : 'STATUS_CHANGED',
     message: note?.trim() || `Status moved to ${target.replace(/_/g, ' ').toLowerCase()}`,
@@ -654,7 +654,7 @@ export function changeStatus(id, { status, note }, actor) {
   });
 
   if (note?.trim()) {
-    run('INSERT INTO comments (ticket_id, author_id, body, is_internal, created_at) VALUES (?, ?, ?, 0, ?)', [
+    await run('INSERT INTO comments (ticket_id, author_id, body, is_internal, created_at) VALUES (?, ?, ?, 0, ?)', [
       id,
       actor.id,
       note.trim(),
@@ -664,7 +664,7 @@ export function changeStatus(id, { status, note }, actor) {
 
   const audience = [row.requester_id, row.assignee_id].filter((uid) => uid && uid !== actor.id);
   const kind = target === 'RESOLVED' ? 'SUCCESS' : target === 'CANCELLED' ? 'WARNING' : 'INFO';
-  notifyMany(audience, {
+  await notifyMany(audience, {
     title: `${row.code} → ${target.replace(/_/g, ' ')}`,
     body: note?.trim() || `${actor.name} updated the ticket status.`,
     kind,
@@ -672,7 +672,7 @@ export function changeStatus(id, { status, note }, actor) {
     link: `/tickets/${id}`,
   });
   if (target === 'ON_HOLD' || target === 'CANCELLED') {
-    notifyMany(managerIds().filter((uid) => uid !== actor.id), {
+    await notifyMany(await managerIds().filter((uid) => uid !== actor.id), {
       title: `${row.code} moved to ${target.replace(/_/g, ' ')}`,
       body: note?.trim() || `${actor.name} changed the status.`,
       kind: 'WARNING',
@@ -681,40 +681,40 @@ export function changeStatus(id, { status, note }, actor) {
     });
   }
 
-  const fresh = getTicketRow(id);
+  const fresh = await getTicketRow(id);
   emitTicketUpdate(fresh, [fresh.requester_id, fresh.assignee_id], 'ticket:status');
   emitToBoard('stats:dirty', { reason: 'status:changed' });
 
-  return getTicketDetail(id, actor);
+  return await getTicketDetail(id, actor);
 }
 
 /** Manual or automatic assignment. */
-export function assignTicket(id, { assigneeId, mode = 'MANUAL', actor = null, score = null, reasons = [] }) {
-  const row = getTicketRow(id);
+export async function assignTicket(id, { assigneeId, mode = 'MANUAL', actor = null, score = null, reasons = [] }) {
+  const row = await getTicketRow(id);
   if (!row) throw ApiError.notFound('That ticket does not exist.');
 
   const numericId = assigneeId == null ? null : Number(assigneeId);
   let technician = null;
   if (numericId) {
-    technician = get('SELECT * FROM users WHERE id = ? AND role = ?', [numericId, 'TECHNICIAN']);
+    technician = await get('SELECT * FROM users WHERE id = ? AND role = ?', [numericId, 'TECHNICIAN']);
     if (!technician) throw ApiError.badRequest('That person is not a technician.');
   }
 
   const previous = row.assignee_id ?? null;
   const statusPatch = numericId && ['NEW', 'TRIAGED'].includes(row.status) ? ", status = 'ASSIGNED'" : '';
-  run(`UPDATE tickets SET assignee_id = ?, updated_at = ?${statusPatch} WHERE id = ?`, [
+  await run(`UPDATE tickets SET assignee_id = ?, updated_at = ?${statusPatch} WHERE id = ?`, [
     numericId,
     nowIso(),
     id,
   ]);
 
-  run(
+  await run(
     `INSERT INTO assignment_logs (ticket_id, technician_id, score, mode, reasons, created_at)
      VALUES (?, ?, ?, ?, ?, ?)`,
     [id, numericId, score, mode, JSON.stringify(reasons), nowIso()],
   );
 
-  recordEvent(id, {
+  await recordEvent(id, {
     actorId: actor?.id ?? null,
     type: 'ASSIGNED',
     message: technician
@@ -726,7 +726,7 @@ export function assignTicket(id, { assigneeId, mode = 'MANUAL', actor = null, sc
   });
 
   if (technician) {
-    notifyUser({
+    await notifyUser({
       userId: technician.id,
       title: mode === 'AUTO' ? `Auto-assigned: ${row.code}` : `New assignment: ${row.code}`,
       body: `${row.title} · ${row.priority} priority${row.sla_due_at ? ` · SLA due ${new Date(row.sla_due_at).toUTCString()}` : ''}`,
@@ -735,7 +735,7 @@ export function assignTicket(id, { assigneeId, mode = 'MANUAL', actor = null, sc
       link: `/tickets/${id}`,
     });
     if (actor) {
-      notifyUser({
+      await notifyUser({
         userId: row.requester_id,
         title: `${row.code} has been assigned`,
         body: `${technician.name} will handle your request.`,
@@ -745,7 +745,7 @@ export function assignTicket(id, { assigneeId, mode = 'MANUAL', actor = null, sc
       });
     }
   } else if (actor) {
-    notifyMany(managerIds().filter((uid) => uid !== actor.id), {
+    await notifyMany(await managerIds().filter((uid) => uid !== actor.id), {
       title: `${row.code} was unassigned`,
       body: `${actor.name} returned the ticket to the queue.`,
       kind: 'WARNING',
@@ -754,19 +754,19 @@ export function assignTicket(id, { assigneeId, mode = 'MANUAL', actor = null, sc
     });
   }
 
-  const fresh = getTicketRow(id);
+  const fresh = await getTicketRow(id);
   emitTicketUpdate(fresh, [fresh.requester_id, fresh.assignee_id], 'ticket:assigned');
   emitToBoard('stats:dirty', { reason: 'assignment' });
-  return getTicketDetail(id, actor ?? { id: null, role: 'ADMIN', name: 'FixFlow Auto-Dispatch' });
+  return await getTicketDetail(id, actor ?? { id: null, role: 'ADMIN', name: 'FixFlow Auto-Dispatch' });
 }
 
-export function addComment(id, { body, isInternal }, actor) {
-  const row = getTicketRow(id);
+export async function addComment(id, { body, isInternal }, actor) {
+  const row = await getTicketRow(id);
   assertCanView(row, actor);
   const internal = isInternal === true && canSeeInternal(actor);
   const now = nowIso();
 
-  run('INSERT INTO comments (ticket_id, author_id, body, is_internal, created_at) VALUES (?, ?, ?, ?, ?)', [
+  await run('INSERT INTO comments (ticket_id, author_id, body, is_internal, created_at) VALUES (?, ?, ?, ?, ?)', [
     id,
     actor.id,
     body.trim(),
@@ -782,12 +782,12 @@ export function addComment(id, { body, isInternal }, actor) {
     params.push(now);
   }
   params.push(id);
-  run(`UPDATE tickets SET ${fields.join(', ')} WHERE id = ?`, params);
+  await run(`UPDATE tickets SET ${fields.join(', ')} WHERE id = ?`, params);
 
-  recordEvent(id, { actorId: actor.id, type: 'COMMENTED', message: internal ? 'Added an internal note' : 'Replied to the ticket' });
+  await recordEvent(id, { actorId: actor.id, type: 'COMMENTED', message: internal ? 'Added an internal note' : 'Replied to the ticket' });
 
   if (!internal) {
-    notifyMany([row.requester_id, row.assignee_id].filter((uid) => uid && uid !== actor.id), {
+    await notifyMany([row.requester_id, row.assignee_id].filter((uid) => uid && uid !== actor.id), {
       title: `New message on ${row.code}`,
       body: body.trim().slice(0, 140),
       kind: 'INFO',
@@ -796,24 +796,24 @@ export function addComment(id, { body, isInternal }, actor) {
     });
   }
 
-  const fresh = getTicketRow(id);
+  const fresh = await getTicketRow(id);
   emitTicketUpdate(fresh, [fresh.requester_id, fresh.assignee_id], 'ticket:commented');
-  return getTicketDetail(id, actor);
+  return await getTicketDetail(id, actor);
 }
 
 /** Resolution proof / extra photos attached after creation. */
-export function addAttachments(id, files, actor, phase = 'REPORT') {
-  const row = getTicketRow(id);
+export async function addAttachments(id, files, actor, phase = 'REPORT') {
+  const row = await getTicketRow(id);
   assertCanView(row, actor);
   if (!files?.length) throw ApiError.badRequest('No files were uploaded.');
-  const saved = insertAttachments(id, files, actor.id, phase.toUpperCase() === 'RESOLUTION' ? 'RESOLUTION' : 'REPORT');
-  run('UPDATE tickets SET updated_at = ? WHERE id = ?', [nowIso(), id]);
-  recordEvent(id, {
+  const saved = await insertAttachments(id, files, actor.id, phase.toUpperCase() === 'RESOLUTION' ? 'RESOLUTION' : 'REPORT');
+  await run('UPDATE tickets SET updated_at = ? WHERE id = ?', [nowIso(), id]);
+  await recordEvent(id, {
     actorId: actor.id,
     type: 'ATTACHMENT',
     message: `Uploaded ${saved.length} file${saved.length === 1 ? '' : 's'}${phase.toUpperCase() === 'RESOLUTION' ? ' as proof of resolution' : ''}`,
   });
-  const fresh = getTicketRow(id);
+  const fresh = await getTicketRow(id);
   emitTicketUpdate(fresh, [fresh.requester_id, fresh.assignee_id], 'ticket:attachment');
   return saved;
 }
@@ -822,26 +822,26 @@ export function addAttachments(id, files, actor, phase = 'REPORT') {
 /* SLA sweep — called on an interval by the server                            */
 /* -------------------------------------------------------------------------- */
 
-export function sweepSlaBreaches() {
-  const due = all(
+export async function sweepSlaBreaches() {
+  const due = await all(
     `SELECT t.id, t.code, t.title, t.priority, t.assignee_id, t.requester_id
        FROM tickets t
       WHERE t.sla_breached = 0
         AND t.sla_due_at IS NOT NULL
         AND t.status NOT IN ('RESOLVED', 'CLOSED', 'CANCELLED')
-        AND datetime(t.sla_due_at) < datetime('now')`,
+        AND t.sla_due_at::timestamptz < now()`,
   );
   if (!due.length) return 0;
 
   for (const ticket of due) {
-    run('UPDATE tickets SET sla_breached = 1, updated_at = ? WHERE id = ?', [nowIso(), ticket.id]);
-    recordEvent(ticket.id, {
+    await run('UPDATE tickets SET sla_breached = 1, updated_at = ? WHERE id = ?', [nowIso(), ticket.id]);
+    await recordEvent(ticket.id, {
       actorId: null,
       type: 'SLA_BREACH',
       message: 'SLA target passed without resolution',
       toValue: 'BREACHED',
     });
-    notifyMany([ticket.assignee_id, ...managerIds()].filter(Boolean), {
+    await notifyMany([ticket.assignee_id, ...managerIds()].filter(Boolean), {
       title: `⏰ SLA breached on ${ticket.code}`,
       body: `${ticket.priority} priority: ${ticket.title}`,
       kind: 'CRITICAL',
@@ -855,7 +855,7 @@ export function sweepSlaBreaches() {
   return due.length;
 }
 
-export function ticketCounts({ user }) {
+export async function ticketCounts({ user }) {
   const visibleClause =
     user.role === 'REQUESTER'
       ? { sql: 'WHERE t.requester_id = ?', params: [user.id] }
@@ -866,7 +866,7 @@ export function ticketCounts({ user }) {
           }
         : { sql: '', params: [] };
 
-  const rows = all(`SELECT t.status, COUNT(*) AS count FROM tickets t ${visibleClause.sql} GROUP BY t.status`, visibleClause.params);
+  const rows = await all(`SELECT t.status, COUNT(*) AS count FROM tickets t ${visibleClause.sql} GROUP BY t.status`, visibleClause.params);
   const counts = Object.fromEntries(STATUSES.map((status) => [status, 0]));
   for (const row of rows) counts[row.status] = Number(row.count);
   return counts;
