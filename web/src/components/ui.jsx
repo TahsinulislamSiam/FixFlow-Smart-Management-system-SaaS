@@ -266,15 +266,25 @@ export function ErrorState({ message, onRetry }) {
 /* Avatar                                                                     */
 /* -------------------------------------------------------------------------- */
 
+/** Pick black or white initials so a light avatar fill stays readable. */
+function readableInk(hex) {
+  const value = String(hex).replace('#', '');
+  const full = value.length === 3 ? value.split('').map((c) => c + c).join('') : value.padEnd(6, '0').slice(0, 6);
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) || 0);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.62 ? '#241c14' : '#ffffff';
+}
+
 export function Avatar({ user, size = 36, online, className, ring = true }) {
   const name = user?.name ?? 'Unknown';
   const color = user?.avatar_color ?? '#8a5730';
   return (
     <span className={cx('relative inline-flex shrink-0', className)} style={{ width: size, height: size }}>
       <span
-        className={cx('flex h-full w-full items-center justify-center rounded-full font-semibold text-white', ring && 'ring-2 ring-ink-950/60')}
+        className={cx('flex h-full w-full items-center justify-center rounded-full font-semibold', ring && 'ring-2 ring-ink-950/60')}
         style={{
           background: `linear-gradient(135deg, ${color}, ${color}99)`,
+          color: readableInk(color),
           fontSize: Math.max(10, size * 0.36),
         }}
         title={name}

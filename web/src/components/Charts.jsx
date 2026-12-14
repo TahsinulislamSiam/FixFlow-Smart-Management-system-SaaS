@@ -41,7 +41,7 @@ export function TrendChart({ data = [], height = 240 }) {
       <AreaChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: -18 }}>
         <defs>
           <linearGradient id="createdFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#8a5730" stopOpacity={0.4} />
+            <stop offset="0%" stopColor="#8a5730" stopOpacity={0.32} />
             <stop offset="100%" stopColor="#8a5730" stopOpacity={0.02} />
           </linearGradient>
           <linearGradient id="resolvedFill" x1="0" y1="0" x2="0" y2="1">
@@ -54,8 +54,8 @@ export function TrendChart({ data = [], height = 240 }) {
         <YAxis {...AXIS} tickLine={false} axisLine={false} allowDecimals={false} width={40} />
         <Tooltip {...tooltipStyle} />
         <Legend wrapperStyle={{ fontSize: 11, color: '#7b6a56' }} />
-        <Area type="monotone" dataKey="created" name="Reported" stroke="#8a5730" strokeWidth={2} fill="url(#createdFill)" />
-        <Area type="monotone" dataKey="resolved" name="Resolved" stroke="#4f8a45" strokeWidth={2} fill="url(#resolvedFill)" />
+        <Area type="monotone" dataKey="created" name="Reported" stroke="#7a4a26" strokeWidth={2.5} fill="url(#createdFill)" />
+        <Area type="monotone" dataKey="resolved" name="Resolved" stroke="#3d7536" strokeWidth={2.5} fill="url(#resolvedFill)" />
       </AreaChart>
     </ResponsiveContainer>
   );
@@ -117,15 +117,15 @@ export function TechnicianChart({ data = [], height = 260 }) {
           formatter={(value, name) => (name.includes('avg') ? [`${value}h`, 'Avg resolution'] : [value, name])}
         />
         <Legend wrapperStyle={{ fontSize: 11, color: '#7b6a56' }} />
-        <Bar dataKey="resolved" name="Resolved" fill="#8a5730" radius={[8, 8, 0, 0]} barSize={18} />
-        <Bar dataKey="open" name="Open" fill="#d98f2b" radius={[8, 8, 0, 0]} barSize={18} />
+        <Bar dataKey="resolved" name="Resolved" fill="#7a4a26" radius={[8, 8, 0, 0]} barSize={18} />
+        <Bar dataKey="open" name="Open" fill="#c97f1d" radius={[8, 8, 0, 0]} barSize={18} />
       </BarChart>
     </ResponsiveContainer>
   );
 }
 
 /** Sparkline-style trend used in compact cards. */
-export function MiniTrend({ data = [], dataKey = 'created', color = '#8a5730', height = 56 }) {
+export function MiniTrend({ data = [], dataKey = 'created', color = '#7a4a26', height = 56 }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>

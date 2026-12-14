@@ -149,7 +149,7 @@ export function ManagerDashboardPage() {
                   <span className={`font-semibold ${row.breached_pct > 20 ? 'text-danger-400' : 'text-ink-300'}`}>{row.breached_pct}% late</span>
                 </div>
                 <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-ink-800">
-                  <div className="h-full rounded-full bg-danger-500/70" style={{ width: `${Math.min(100, row.breached_pct)}%` }} />
+                  <div className="h-full rounded-full bg-danger-500" style={{ width: `${Math.min(100, row.breached_pct)}%` }} />
                 </div>
               </li>
             ))}
@@ -192,7 +192,7 @@ export function ManagerDashboardPage() {
                   <td className="py-2 text-ink-400">{tech.avg_resolution_minutes == null ? '—' : formatDuration(tech.avg_resolution_minutes)}</td>
                   <td className="py-2">
                     <div className="h-1 w-24 overflow-hidden rounded-full bg-ink-800">
-                      <div className="h-full rounded-full bg-brand-400" style={{ width: `${tech.utilisation_pct}%` }} />
+                      <div className="h-full rounded-full bg-brand-500" style={{ width: `${tech.utilisation_pct}%` }} />
                     </div>
                   </td>
                 </tr>
