@@ -4,9 +4,9 @@ import { RefreshIcon, ShieldIcon, WrenchIcon, UsersIcon, GridIcon, ChartIcon, Sp
 import { relativeTime } from '../lib/format.js';
 
 const ACCENTS = {
-  brand: 'from-brand-400 to-accent-500 shadow-[0_16px_40px_-16px_rgba(99,102,241,1)]',
-  info: 'from-info-400 to-brand-500 shadow-[0_16px_40px_-16px_rgba(14,165,233,1)]',
-  danger: 'from-danger-400 to-accent-500 shadow-[0_16px_40px_-16px_rgba(239,68,68,1)]',
+  brand: 'from-brand-400 to-accent-500 shadow-[0_16px_40px_-16px_rgba(138,87,48,0.45)]',
+  info: 'from-info-400 to-brand-500 shadow-[0_16px_40px_-16px_rgba(47,127,174,0.4)]',
+  danger: 'from-danger-400 to-accent-500 shadow-[0_16px_40px_-16px_rgba(192,74,55,0.4)]',
 };
 
 const ICONS = {
@@ -28,12 +28,12 @@ export function PortalHeader({ portal, user, subtitle, onRefresh, refreshing = f
       <div className={`pointer-events-none absolute -top-24 -right-16 h-52 w-52 rounded-full bg-gradient-to-br ${ACCENTS[portal.accent] ?? ACCENTS.brand} opacity-20 blur-2xl`} />
       <div className="relative flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-ink-400/20 bg-white/5 text-brand-300">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-ink-400/20 bg-ink-850 text-brand-600">
             <Icon size={20} />
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-bold text-white">
+              <h1 className="text-lg font-bold text-ink-100">
                 {portal.heading.replace(' sign-in', ' workspace')}
               </h1>
               <Pill tone="brand">
@@ -58,7 +58,7 @@ export function PortalHeader({ portal, user, subtitle, onRefresh, refreshing = f
               type="button"
               onClick={onRefresh}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-ink-400/20 bg-white/4 px-3 py-1.5 text-xs font-semibold text-ink-200 transition hover:border-brand-400/40 hover:text-white disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-ink-400/20 bg-ink-850 px-3 py-1.5 text-xs font-semibold text-ink-200 transition hover:border-brand-400/40 hover:text-brand-600 disabled:opacity-50"
             >
               <RefreshIcon size={13} className={refreshing ? 'animate-spin' : undefined} />
               Refresh

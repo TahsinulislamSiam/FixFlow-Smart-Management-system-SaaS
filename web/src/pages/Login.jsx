@@ -46,11 +46,11 @@ export function AuthLayout({ children }) {
       {/* Story panel */}
       <section className="relative flex flex-1 flex-col justify-between gap-8 overflow-hidden p-6 sm:p-10 lg:p-14">
         <header className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-accent-500 text-xl font-black text-white shadow-[0_16px_40px_-16px_rgba(99,102,241,1)]">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-accent-500 text-xl font-black text-white shadow-[0_16px_40px_-16px_rgba(138,87,48,0.45)]">
             F
           </span>
           <div>
-            <p className="text-lg leading-tight font-bold text-white">FixFlow</p>
+            <p className="text-lg leading-tight font-bold text-ink-100">FixFlow</p>
             <p className="text-[11px] tracking-[0.2em] text-ink-400 uppercase">Smart maintenance OS</p>
           </div>
         </header>
@@ -59,9 +59,9 @@ export function AuthLayout({ children }) {
           <Pill tone="brand" className="mb-4">
             <SparkIcon size={13} /> AI-assisted facilities management
           </Pill>
-          <h1 className="text-3xl leading-[1.1] font-bold tracking-tight text-white sm:text-4xl lg:text-[2.75rem]">
+          <h1 className="text-3xl leading-[1.1] font-bold tracking-tight text-ink-100 sm:text-4xl lg:text-[2.75rem]">
             Every maintenance problem,
-            <span className="bg-gradient-to-r from-brand-300 to-accent-300 bg-clip-text text-transparent"> fixed faster and tracked end to end.</span>
+            <span className="bg-gradient-to-r from-brand-500 to-accent-500 bg-clip-text text-transparent"> fixed faster and tracked end to end.</span>
           </h1>
           <p className="mt-4 text-sm leading-relaxed text-ink-300 sm:text-base">
             FixFlow is where apartments, offices, universities and businesses report faults, route them to the right
@@ -194,7 +194,7 @@ export function LoginPage({ portal = 'REQUESTER' }) {
     <AuthLayout>
       <div className="surface surface-raised p-6 sm:p-7">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl font-bold text-white">{current.heading}</h2>
+          <h2 className="text-xl font-bold text-ink-100">{current.heading}</h2>
           <Pill tone={current.accent === 'brand' ? 'brand' : current.accent}>{current.label}</Pill>
         </div>
         <p className="mt-1 text-xs text-ink-400">{current.subtitle}</p>
@@ -206,8 +206,8 @@ export function LoginPage({ portal = 'REQUESTER' }) {
               to={item.path}
               className={
                 item.key === current.key
-                  ? 'rounded-lg border border-brand-400/60 bg-brand-500/20 px-2.5 py-1 text-[11px] font-semibold text-brand-200'
-                  : 'rounded-lg border border-ink-400/20 bg-white/3 px-2.5 py-1 text-[11px] text-ink-300 hover:border-brand-400/40 hover:text-ink-100'
+                  ? 'rounded-lg border border-brand-400/60 bg-brand-500/20 px-2.5 py-1 text-[11px] font-semibold text-brand-700'
+                  : 'rounded-lg border border-ink-400/20 bg-ink-925 px-2.5 py-1 text-[11px] text-ink-300 hover:border-brand-400/40 hover:text-ink-100'
               }
             >
               {item.label}
@@ -268,7 +268,7 @@ export function LoginPage({ portal = 'REQUESTER' }) {
         {current.key === 'REQUESTER' ? (
           <p className="mt-4 text-center text-xs text-ink-400">
             New here?{' '}
-            <Link to="/register" className="font-semibold text-brand-300 hover:text-brand-200">
+            <Link to="/register" className="font-semibold text-brand-600 hover:text-brand-700">
               Create an account
             </Link>
           </p>
@@ -305,11 +305,11 @@ export function LoginPage({ portal = 'REQUESTER' }) {
                         type="button"
                         onClick={() => quickLogin(account)}
                         disabled={loading}
-                        className="flex items-center gap-2 rounded-xl border border-ink-400/18 bg-white/3 px-2.5 py-2 text-left transition hover:border-brand-400/45 hover:bg-brand-500/10 disabled:opacity-50"
+                        className="flex items-center gap-2 rounded-xl border border-ink-400/18 bg-ink-925 px-2.5 py-2 text-left transition hover:border-brand-400/45 hover:bg-brand-500/10 disabled:opacity-50"
                       >
                         <span
                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white"
-                          style={{ background: account.avatar_color ?? '#6366f1' }}
+                          style={{ background: account.avatar_color ?? '#8a5730' }}
                         >
                           {account.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}
                         </span>
@@ -318,7 +318,7 @@ export function LoginPage({ portal = 'REQUESTER' }) {
                           <span className="block truncate text-[10px] text-ink-400">{account.title ?? account.email}</span>
                         </span>
                         {pendingEmail === account.email && loading ? (
-                          <span className="ml-auto text-[10px] text-brand-300">signing in…</span>
+                          <span className="ml-auto text-[10px] text-brand-600">signing in…</span>
                         ) : null}
                       </button>
                     ))}

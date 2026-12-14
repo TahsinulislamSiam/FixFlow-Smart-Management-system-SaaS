@@ -54,7 +54,7 @@ export function TicketRow({ ticket, showRequester = true, className, compact = f
     <Link
       to={`/tickets/${ticket.id}`}
       className={cx(
-        'group relative block overflow-hidden rounded-xl border border-ink-400/14 bg-white/[0.025] p-3.5 transition',
+        'group relative block overflow-hidden rounded-xl border border-ink-400/14 bg-white p-3.5 transition',
         'hover:-translate-y-0.5 hover:border-brand-400/40 hover:bg-brand-500/[0.07]',
         className,
       )}
@@ -74,7 +74,7 @@ export function TicketRow({ ticket, showRequester = true, className, compact = f
             <SlaPill ticket={ticket} />
           </div>
 
-          <h3 className="mt-1.5 truncate text-sm font-semibold text-ink-100 group-hover:text-white">{ticket.title}</h3>
+          <h3 className="mt-1.5 truncate text-sm font-semibold text-ink-100 group-hover:text-brand-700">{ticket.title}</h3>
 
           {!compact ? (
             <p className="mt-0.5 line-clamp-1 text-xs text-ink-400">{truncate(ticket.ai?.summary ?? ticket.description, 150)}</p>

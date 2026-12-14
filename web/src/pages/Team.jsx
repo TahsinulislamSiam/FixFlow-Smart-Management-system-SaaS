@@ -127,7 +127,7 @@ function RosterTab() {
                 <div className="flex items-start gap-3">
                   <Avatar user={technician} size={44} online={isOnline} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-white">{technician.name}</p>
+                    <p className="truncate text-sm font-semibold text-ink-100">{technician.name}</p>
                     <p className="truncate text-[11px] text-ink-400">
                       {technician.title ?? 'Technician'}
                       {technician.zone ? ` · ${technician.zone}` : ''}
@@ -141,10 +141,10 @@ function RosterTab() {
                   </div>
                   <Link
                     to={`/tickets?assignee_id=${technician.id}&scope=assigned`}
-                    className="shrink-0 rounded-xl border border-ink-400/20 bg-white/4 p-2 text-center transition hover:border-brand-400/40"
+                    className="shrink-0 rounded-xl border border-ink-400/20 bg-ink-850 p-2 text-center transition hover:border-brand-400/40"
                     title="Their open jobs"
                   >
-                    <p className="text-lg leading-none font-semibold text-white">{technician.open_tickets ?? 0}</p>
+                    <p className="text-lg leading-none font-semibold text-ink-100">{technician.open_tickets ?? 0}</p>
                     <p className="mt-0.5 text-[9px] tracking-wide text-ink-400 uppercase">open</p>
                   </Link>
                 </div>
@@ -160,17 +160,17 @@ function RosterTab() {
                 {isManager ? (
                   <div className="grid grid-cols-3 gap-2">
                     <div className="rounded-xl border border-ink-400/12 bg-ink-925/40 p-2 text-center">
-                      <p className="text-base leading-none font-semibold text-white">{stats.resolved ?? 0}</p>
+                      <p className="text-base leading-none font-semibold text-ink-100">{stats.resolved ?? 0}</p>
                       <p className="mt-1 text-[9px] tracking-wide text-ink-400 uppercase">resolved</p>
                     </div>
                     <div className="rounded-xl border border-ink-400/12 bg-ink-925/40 p-2 text-center">
-                      <p className="text-base leading-none font-semibold text-white">
+                      <p className="text-base leading-none font-semibold text-ink-100">
                         {formatDuration(stats.avg_resolution_minutes)}
                       </p>
                       <p className="mt-1 text-[9px] tracking-wide text-ink-400 uppercase">avg fix</p>
                     </div>
                     <div className="rounded-xl border border-ink-400/12 bg-ink-925/40 p-2 text-center">
-                      <p className="text-base leading-none font-semibold text-white">
+                      <p className="text-base leading-none font-semibold text-ink-100">
                         {stats.on_time_rate_pct != null ? `${stats.on_time_rate_pct}%` : '—'}
                       </p>
                       <p className="mt-1 text-[9px] tracking-wide text-ink-400 uppercase">on time</p>
@@ -387,8 +387,8 @@ function UserEditor({ open, onClose, initial, categories, zones, onSaved }) {
                       className={cx(
                         'rounded-xl border px-2.5 py-1.5 text-xs font-medium transition',
                         active
-                          ? 'border-brand-400/60 bg-brand-500/20 text-brand-200'
-                          : 'border-ink-400/20 bg-white/4 text-ink-300 hover:border-brand-400/35',
+                          ? 'border-brand-400/60 bg-brand-500/20 text-brand-700'
+                          : 'border-ink-400/20 bg-ink-850 text-ink-300 hover:border-brand-400/35',
                       )}
                     >
                       <span aria-hidden className="mr-1">
@@ -648,7 +648,7 @@ export function TeamPage() {
           <Pill tone="brand">
             <WrenchIcon size={13} /> Field operations
           </Pill>
-          <h1 className="mt-3 text-xl font-bold tracking-tight text-white sm:text-2xl">
+          <h1 className="mt-3 text-xl font-bold tracking-tight text-ink-100 sm:text-2xl">
             {tab === 'people' ? 'People & accounts' : 'Technicians'}
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-ink-300">

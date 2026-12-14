@@ -5,7 +5,7 @@ import { TONE_CLASSES } from '../lib/constants.js';
 const ToastContext = createContext(null);
 
 const ICONS = { ok: '✓', danger: '!', warn: '⚠', info: 'i', brand: '★' };
-const ACCENTS = { ok: '#22c55e', danger: '#ef4444', warn: '#f59e0b', info: '#0ea5e9', brand: '#6366f1', neutral: '#6b76b8' };
+const ACCENTS = { ok: '#3d7536', danger: '#a53a29', warn: '#9a6806', info: '#22688f', brand: '#8a5730', neutral: '#7b6a56' };
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
@@ -74,7 +74,7 @@ export function ToastProvider({ children }) {
               <button
                 type="button"
                 onClick={() => dismiss(toast.id)}
-                className="rounded-md px-1.5 text-ink-400 transition hover:bg-white/5 hover:text-ink-200"
+                className="rounded-md px-1.5 text-ink-400 transition hover:bg-ink-800 hover:text-ink-200"
                 aria-label="Dismiss notification"
               >
                 ✕

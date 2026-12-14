@@ -101,7 +101,7 @@ export function AdminDashboardPage() {
           <Link key={entry.role} to={entry.path} className="surface surface-raised block p-4 transition hover:-translate-y-0.5 hover:border-brand-400/40">
             <div className="flex items-center justify-between">
               <RoleChip role={entry.role} />
-              <span className="text-xl font-semibold text-white">{byRole[entry.role] ?? 0}</span>
+              <span className="text-xl font-semibold text-ink-100">{byRole[entry.role] ?? 0}</span>
             </div>
             <p className="mt-2 text-xs font-semibold text-ink-100">{entry.label}</p>
             <p className="text-[11px] text-ink-400">{entry.hint}</p>
@@ -125,7 +125,7 @@ export function AdminDashboardPage() {
               .filter((person) => person.role !== 'REQUESTER')
               .slice(0, 8)
               .map((person) => (
-                <li key={person.id} className="flex items-center gap-2 rounded-xl border border-ink-400/12 bg-white/3 px-3 py-2 text-xs">
+                <li key={person.id} className="flex items-center gap-2 rounded-xl border border-ink-400/12 bg-ink-925 px-3 py-2 text-xs">
                   <RoleChip role={person.role} />
                   <span className="min-w-0 flex-1 truncate text-ink-100">{person.name}</span>
                   <span className="min-w-0 truncate text-[10px] text-ink-400">{person.email}</span>
@@ -145,7 +145,7 @@ export function AdminDashboardPage() {
               ['Tickets', state.health?.tickets ?? totals.total ?? 0],
               ['Uptime', state.health ? formatDuration(Math.round((state.health.uptime_seconds ?? 0) / 60)) : '—'],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-ink-400/15 bg-white/3 px-3 py-2.5">
+              <div key={label} className="rounded-xl border border-ink-400/15 bg-ink-925 px-3 py-2.5">
                 <dt className="text-[10px] tracking-wider text-ink-400 uppercase">{label}</dt>
                 <dd className="mt-0.5 truncate text-sm font-semibold text-ink-100">{value}</dd>
               </div>
@@ -171,7 +171,7 @@ export function AdminDashboardPage() {
         />
         <ul className="grid gap-2 sm:grid-cols-2">
           {technicians.slice(0, 8).map((tech) => (
-            <li key={tech.id} className="flex items-center gap-2 rounded-xl border border-ink-400/12 bg-white/3 px-3 py-2 text-xs">
+            <li key={tech.id} className="flex items-center gap-2 rounded-xl border border-ink-400/12 bg-ink-925 px-3 py-2 text-xs">
               <span className="min-w-0 flex-1 truncate text-ink-100">{tech.name}</span>
               <span className="text-ink-400">{tech.open} open</span>
               <span className={tech.is_available ? 'text-ok-400' : 'text-warn-400'}>

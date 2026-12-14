@@ -139,7 +139,7 @@ export function TechnicianDashboardPage() {
               <li key={ticket.id}>
                 <Link
                   to={`/tickets/${ticket.id}`}
-                  className="flex flex-wrap items-center gap-2 rounded-xl border border-ink-400/15 bg-white/3 px-3 py-2.5 transition hover:border-brand-400/40 hover:bg-white/5"
+                  className="flex flex-wrap items-center gap-2 rounded-xl border border-ink-400/15 bg-ink-925 px-3 py-2.5 transition hover:border-brand-400/40 hover:bg-ink-800"
                 >
                   <PriorityPill priority={ticket.priority} />
                   <StatusPill status={ticket.status} />
@@ -165,7 +165,7 @@ export function TechnicianDashboardPage() {
               ['Avg first response', mine.avg_first_response_minutes == null ? '—' : formatDuration(mine.avg_first_response_minutes)],
               ['Avg resolution', mine.avg_resolution_minutes == null ? '—' : formatDuration(mine.avg_resolution_minutes)],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-ink-400/15 bg-white/3 px-3 py-2.5">
+              <div key={label} className="rounded-xl border border-ink-400/15 bg-ink-925 px-3 py-2.5">
                 <dt className="text-[10px] tracking-wider text-ink-400 uppercase">{label}</dt>
                 <dd className="mt-0.5 text-lg font-semibold text-ink-100">{value}</dd>
               </div>
@@ -180,9 +180,9 @@ export function TechnicianDashboardPage() {
           ) : (
             <ul className="space-y-2">
               {activity.slice(0, 6).map((event) => (
-                <li key={event.id} className="flex items-center gap-2 rounded-xl border border-ink-400/12 bg-white/3 px-3 py-2 text-xs">
+                <li key={event.id} className="flex items-center gap-2 rounded-xl border border-ink-400/12 bg-ink-925 px-3 py-2 text-xs">
                   <StatusPill status={event.status} />
-                  <Link to={`/tickets/${event.ticket_id}`} className="min-w-0 flex-1 truncate text-ink-200 hover:text-white">
+                  <Link to={`/tickets/${event.ticket_id}`} className="min-w-0 flex-1 truncate text-ink-200 hover:text-brand-600">
                     {event.title}
                   </Link>
                   <span className="shrink-0 text-[10px] text-ink-400">{relativeTime(event.created_at)}</span>

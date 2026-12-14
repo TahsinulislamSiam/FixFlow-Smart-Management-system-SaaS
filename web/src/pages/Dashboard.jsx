@@ -56,7 +56,7 @@ function ActivityFeed({ items = [] }) {
           </p>
           <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-400">
             {event.code ? (
-              <Link to={`/tickets/${event.ticket_id}`} className="font-mono text-brand-300 hover:text-brand-200">
+              <Link to={`/tickets/${event.ticket_id}`} className="font-mono text-brand-600 hover:text-brand-700">
                 {event.code}
               </Link>
             ) : null}
@@ -213,7 +213,7 @@ export function DashboardPage() {
                 </Pill>
               ) : null}
             </div>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-[1.75rem]">
+            <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink-100 sm:text-[1.75rem]">
               {greeting}, {user.name.split(' ')[0]}.
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-ink-300">
@@ -343,7 +343,7 @@ export function DashboardPage() {
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <div className="rounded-xl border border-ink-400/14 p-2.5">
                   <p className="text-[10px] tracking-wide text-ink-400 uppercase">Reported today</p>
-                  <p className="mt-0.5 text-lg font-semibold text-white">
+                  <p className="mt-0.5 text-lg font-semibold text-ink-100">
                     {overview.totals.created_today}
                     {overview.totals.created_delta_pct != null ? (
                       <span className={cx('ml-2 text-[11px] font-semibold', overview.totals.created_delta_pct > 0 ? 'text-danger-400' : 'text-ok-400')}>
@@ -354,7 +354,7 @@ export function DashboardPage() {
                 </div>
                 <div className="rounded-xl border border-ink-400/14 p-2.5">
                   <p className="text-[10px] tracking-wide text-ink-400 uppercase">AI auto-triaged</p>
-                  <p className="mt-0.5 text-lg font-semibold text-white">{overview.performance.auto_triage_share_pct}%</p>
+                  <p className="mt-0.5 text-lg font-semibold text-ink-100">{overview.performance.auto_triage_share_pct}%</p>
                 </div>
               </div>
             </Card>
@@ -460,7 +460,7 @@ export function DashboardPage() {
                   label="Oldest open ticket"
                   value={
                     overview.oldest_open ? (
-                      <Link to={`/tickets/${overview.oldest_open.id}`} className="text-brand-300 hover:text-brand-200">
+                      <Link to={`/tickets/${overview.oldest_open.id}`} className="text-brand-600 hover:text-brand-700">
                         {overview.oldest_open.code}
                       </Link>
                     ) : (
@@ -546,11 +546,11 @@ export function DashboardPage() {
                   <div className="mb-3 rounded-xl border border-brand-400/25 bg-brand-500/10 p-3">
                     <p className="text-xs text-ink-300">
                       You are ranked{' '}
-                      <strong className="text-white">
+                      <strong className="text-ink-100">
                         #{data.leaderboard_position} of {data.leaderboard_size}
                       </strong>{' '}
                       technicians with{' '}
-                      <strong className="text-white">{data.my_resolved}</strong> tickets resolved.
+                      <strong className="text-ink-100">{data.my_resolved}</strong> tickets resolved.
                     </p>
                   </div>
                 ) : null}
@@ -567,7 +567,7 @@ export function DashboardPage() {
                     { title: 'You confirm', body: 'Once marked resolved, you confirm the fix before it closes.' },
                   ].map((step, index) => (
                     <li key={step.title} className="flex gap-3">
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand-400/40 bg-brand-500/15 text-[11px] font-bold text-brand-200">
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand-400/40 bg-brand-500/15 text-[11px] font-bold text-brand-700">
                         {index + 1}
                       </span>
                       <span>

@@ -55,12 +55,12 @@ function useNavItems() {
 function Logo({ compact = false }) {
   return (
     <Link to="/" className="flex items-center gap-2.5">
-      <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-accent-500 shadow-[0_10px_30px_-12px_rgba(99,102,241,1)]">
-        <span className="text-lg font-black text-white">F</span>
+      <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-accent-500 shadow-[0_10px_30px_-12px_rgba(138,87,48,0.45)]">
+        <span className="text-lg font-black text-ink-100">F</span>
       </span>
       {!compact ? (
         <span className="leading-tight">
-          <span className="block text-sm font-bold tracking-tight text-white">FixFlow</span>
+          <span className="block text-sm font-bold tracking-tight text-ink-100">FixFlow</span>
           <span className="block text-[10px] tracking-[0.16em] text-ink-400 uppercase">Maintenance OS</span>
         </span>
       ) : null}
@@ -122,7 +122,7 @@ export function AppShell() {
             className={({ isActive }) =>
               cx(
                 'nav-link',
-                isActive && 'bg-brand-500/20 font-semibold text-white shadow-[inset_2px_0_0_#818cf8]',
+                isActive && 'bg-brand-500/20 font-semibold text-ink-100 shadow-[inset_2px_0_0_#a06a37]',
               )
             }
           >
@@ -168,11 +168,11 @@ export function AppShell() {
 
           {userMenuOpen ? (
             <div className="surface surface-raised animate-pop absolute bottom-14 left-0 z-30 w-full p-1.5">
-              <Link to="/settings" className="block rounded-lg px-3 py-2 text-sm text-ink-200 hover:bg-white/6">
+              <Link to="/settings" className="block rounded-lg px-3 py-2 text-sm text-ink-200 hover:bg-ink-850">
                 Profile &amp; preferences
               </Link>
               {isManager ? (
-                <Link to="/analytics" className="block rounded-lg px-3 py-2 text-sm text-ink-200 hover:bg-white/6">
+                <Link to="/analytics" className="block rounded-lg px-3 py-2 text-sm text-ink-200 hover:bg-ink-850">
                   Analytics workspace
                 </Link>
               ) : null}
@@ -244,7 +244,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => setPanelOpen(true)}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-400/20 bg-white/4 text-ink-200 transition hover:border-brand-400/40 hover:text-white"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-400/20 bg-ink-850 text-ink-200 transition hover:border-brand-400/40 hover:text-brand-600"
                 aria-label={`Notifications${notifications.unread ? ` (${notifications.unread} unread)` : ''}`}
               >
                 <BellIcon size={17} />

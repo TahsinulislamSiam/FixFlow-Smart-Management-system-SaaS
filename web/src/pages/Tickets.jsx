@@ -34,7 +34,7 @@ function BoardColumn({ status, tickets }) {
           <span className={cx('h-2 w-2 rounded-full', TONE_SOLID[meta.tone])} />
           {meta.label}
         </span>
-        <span className="rounded-md bg-white/6 px-1.5 py-0.5 text-[10px] font-semibold text-ink-300">{tickets.length}</span>
+        <span className="rounded-md bg-ink-800 px-1.5 py-0.5 text-[10px] font-semibold text-ink-300">{tickets.length}</span>
       </div>
       <div className="flex min-h-[120px] flex-col gap-2 rounded-xl border border-ink-400/12 bg-ink-925/40 p-2">
         {tickets.length ? (
@@ -173,7 +173,7 @@ export function TicketsPage() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+          <h1 className="text-xl font-bold tracking-tight text-ink-100 sm:text-2xl">
             {isRequester ? 'My requests' : isManager ? 'Ticket queue' : 'My work'}
           </h1>
           <p className="mt-1 text-sm text-ink-300">

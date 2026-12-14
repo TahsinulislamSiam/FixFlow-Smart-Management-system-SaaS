@@ -83,7 +83,7 @@ export function RegisterPage() {
   return (
     <AuthLayout>
       <div className="surface surface-raised p-6 sm:p-7">
-        <h2 className="text-xl font-bold text-white">Create your FixFlow account</h2>
+        <h2 className="text-xl font-bold text-ink-100">Create your FixFlow account</h2>
         <p className="mt-1 text-xs text-ink-400">
           Reporters raise and track issues. Technicians also get a work queue and can update job status.
         </p>
@@ -175,7 +175,7 @@ export function RegisterPage() {
                       checked={form.skills.includes(category.key)}
                       onChange={() => toggleSkill(category.key)}
                     />
-                    <span className="chip border-ink-400/25 bg-white/4 text-ink-300 peer-checked:border-brand-400/60 peer-checked:bg-brand-500/20 peer-checked:text-brand-200">
+                    <span className="chip border-ink-400/25 bg-ink-850 text-ink-300 peer-checked:border-brand-400/60 peer-checked:bg-brand-500/20 peer-checked:text-brand-700">
                       <span aria-hidden>{category.icon}</span>
                       {category.name}
                     </span>
@@ -209,7 +209,7 @@ export function RegisterPage() {
         <div className="mt-4 flex items-center justify-between gap-3">
           <p className="text-xs text-ink-400">
             Already registered?{' '}
-            <Link to="/login" className="font-semibold text-brand-300 hover:text-brand-200">
+            <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">
               Sign in
             </Link>
           </p>
@@ -228,13 +228,13 @@ export function RegisterPage() {
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Link
               to="/manager/login"
-              className="rounded-lg border border-ink-400/25 bg-white/3 px-2 py-1 text-[11px] text-ink-200 hover:border-brand-400/45 hover:text-white"
+              className="rounded-lg border border-ink-400/25 bg-ink-925 px-2 py-1 text-[11px] text-ink-200 hover:border-brand-400/45 hover:text-brand-600"
             >
               Manager sign-in
             </Link>
             <Link
               to="/admin/login"
-              className="rounded-lg border border-ink-400/25 bg-white/3 px-2 py-1 text-[11px] text-ink-200 hover:border-brand-400/45 hover:text-white"
+              className="rounded-lg border border-ink-400/25 bg-ink-925 px-2 py-1 text-[11px] text-ink-200 hover:border-brand-400/45 hover:text-brand-600"
             >
               Administrator sign-in
             </Link>

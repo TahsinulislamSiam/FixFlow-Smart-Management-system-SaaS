@@ -172,7 +172,7 @@ export function NewTicketPage() {
         <Pill tone="brand">
           <SparkIcon size={13} /> AI-assisted intake
         </Pill>
-        <h1 className="mt-3 text-xl font-bold tracking-tight text-white sm:text-2xl">Report a maintenance issue</h1>
+        <h1 className="mt-3 text-xl font-bold tracking-tight text-ink-100 sm:text-2xl">Report a maintenance issue</h1>
         <p className="mt-1 max-w-2xl text-sm text-ink-300">
           Describe the problem in your own words. FixFlow classifies it, scores the urgency, checks for safety hazards
           and routes it to the best-matched technician — usually before you finish reading this sentence.
@@ -407,7 +407,7 @@ export function NewTicketPage() {
                 'Managers and the assignee get a realtime notification instantly.',
               ].map((step, index) => (
                 <li key={step} className="flex gap-2.5 text-xs leading-relaxed text-ink-300">
-                  <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-brand-400/40 bg-brand-500/12 text-[10px] font-bold text-brand-200">
+                  <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-brand-400/40 bg-brand-500/12 text-[10px] font-bold text-brand-700">
                     {index + 1}
                   </span>
                   {step}

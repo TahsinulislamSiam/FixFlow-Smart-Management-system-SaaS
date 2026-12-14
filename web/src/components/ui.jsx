@@ -36,10 +36,10 @@ export function CardHeader({ title, subtitle, action, icon, className }) {
 
 const BUTTON_VARIANTS = {
   primary:
-    'bg-brand-500 text-white hover:bg-brand-400 shadow-[0_10px_30px_-12px_rgba(99,102,241,0.9)] border border-brand-400/40',
-  secondary: 'bg-white/5 text-ink-100 hover:bg-white/10 border border-ink-400/25',
-  ghost: 'bg-transparent text-ink-200 hover:bg-white/6 border border-transparent',
-  outline: 'bg-transparent text-brand-300 hover:bg-brand-500/12 border border-brand-400/40',
+    'bg-brand-500 text-white hover:bg-brand-400 shadow-[0_10px_30px_-12px_rgba(138,87,48,0.35)] border border-brand-400/40',
+  secondary: 'bg-ink-850 text-ink-100 hover:bg-ink-850 border border-ink-400/25',
+  ghost: 'bg-transparent text-ink-200 hover:bg-ink-850 border border-transparent',
+  outline: 'bg-transparent text-brand-600 hover:bg-brand-500/12 border border-brand-400/40',
   danger: 'bg-danger-500/90 text-white hover:bg-danger-400 border border-danger-400/40',
   success: 'bg-ok-500/90 text-white hover:bg-ok-400 border border-ok-400/40',
 };
@@ -87,8 +87,8 @@ export function IconButton({ label, icon, className, ...rest }) {
       aria-label={label}
       title={label}
       className={cx(
-        'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-400/20 bg-white/4 text-ink-200',
-        'transition hover:border-brand-400/40 hover:bg-brand-500/12 hover:text-white',
+        'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-400/20 bg-ink-850 text-ink-200',
+        'transition hover:border-brand-400/40 hover:bg-brand-500/12 hover:text-brand-600',
         className,
       )}
       {...rest}
@@ -197,12 +197,12 @@ export function SegmentedControl({ options, value, onChange, className }) {
             onClick={() => onChange(option.value)}
             className={cx(
               'rounded-lg px-2.5 py-1.5 text-xs font-semibold transition',
-              active ? 'bg-brand-500/85 text-white shadow-[0_8px_20px_-12px_rgba(99,102,241,1)]' : 'text-ink-300 hover:bg-white/6 hover:text-ink-100',
+              active ? 'bg-brand-500/85 text-white shadow-[0_8px_20px_-12px_rgba(138,87,48,0.45)]' : 'text-ink-300 hover:bg-ink-850 hover:text-ink-100',
             )}
           >
             {option.label}
             {option.count != null ? (
-              <span className={cx('ml-1.5 rounded-md px-1 text-[10px]', active ? 'bg-white/20' : 'bg-white/8 text-ink-300')}>
+              <span className={cx('ml-1.5 rounded-md px-1 text-[10px]', active ? 'bg-ink-9250' : 'bg-ink-800 text-ink-300')}>
                 {option.count}
               </span>
             ) : null}
@@ -235,7 +235,7 @@ export function Skeleton({ className }) {
 export function EmptyState({ icon = '📭', title, description, action, className }) {
   return (
     <div className={cx('flex flex-col items-center justify-center gap-2 px-6 py-12 text-center', className)}>
-      <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-ink-400/20 bg-white/4 text-2xl">
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-ink-400/20 bg-ink-850 text-2xl">
         <span aria-hidden>{icon}</span>
       </div>
       <h3 className="text-sm font-semibold text-ink-100">{title}</h3>
@@ -268,7 +268,7 @@ export function ErrorState({ message, onRetry }) {
 
 export function Avatar({ user, size = 36, online, className, ring = true }) {
   const name = user?.name ?? 'Unknown';
-  const color = user?.avatar_color ?? '#6366f1';
+  const color = user?.avatar_color ?? '#8a5730';
   return (
     <span className={cx('relative inline-flex shrink-0', className)} style={{ width: size, height: size }}>
       <span
@@ -312,7 +312,7 @@ export function StatCard({ label, value, hint, tone = 'brand', icon, delta, clas
         <p className="text-[11px] font-semibold tracking-wider text-ink-300 uppercase">{label}</p>
         {icon ? <span className="text-base leading-none opacity-80">{icon}</span> : null}
       </div>
-      <p className="mt-2 text-3xl leading-none font-semibold tracking-tight text-white">{value}</p>
+      <p className="mt-2 text-3xl leading-none font-semibold tracking-tight text-ink-100">{value}</p>
       <div className="mt-1.5 flex items-center gap-2">
         {delta != null ? (
           <span className={cx('text-[11px] font-semibold', delta > 0 ? 'text-danger-400' : delta < 0 ? 'text-ok-400' : 'text-ink-400')}>
@@ -329,7 +329,7 @@ export function ProgressBar({ value = 0, tone = 'brand', className, showLabel = 
   const clamped = Math.max(0, Math.min(100, value));
   return (
     <div className={cx('flex items-center gap-2', className)}>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/8">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-800">
         <div
           className={cx('h-full rounded-full transition-all duration-500', TONE_SOLID[tone])}
           style={{ width: `${clamped}%` }}
@@ -383,7 +383,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold text-white">{title}</h2>
+            <h2 className="text-lg font-semibold text-ink-100">{title}</h2>
             {subtitle ? <p className="mt-1 text-xs leading-relaxed text-ink-300">{subtitle}</p> : null}
           </div>
           <IconButton label="Close dialog" icon="✕" onClick={onClose} />

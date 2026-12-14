@@ -99,7 +99,7 @@ export function ManagerDashboardPage() {
                 <li key={ticket.id}>
                   <Link
                     to={`/tickets/${ticket.id}`}
-                    className="flex items-center gap-2 rounded-xl border border-ink-400/15 bg-white/3 px-3 py-2 hover:border-brand-400/40"
+                    className="flex items-center gap-2 rounded-xl border border-ink-400/15 bg-ink-925 px-3 py-2 hover:border-brand-400/40"
                   >
                     <PriorityPill priority={ticket.priority} />
                     <span className="min-w-0 flex-1 truncate text-xs text-ink-200">{ticket.title}</span>
@@ -122,11 +122,11 @@ export function ManagerDashboardPage() {
               {sla.slice(0, 6).map((row) => {
                 const late = (row.minutes_to_due ?? 0) < 0;
                 return (
-                  <li key={row.id} className="flex items-center gap-2 rounded-xl border border-ink-400/15 bg-white/3 px-3 py-2">
+                  <li key={row.id} className="flex items-center gap-2 rounded-xl border border-ink-400/15 bg-ink-925 px-3 py-2">
                     <span className={`text-[11px] font-semibold ${late ? 'text-danger-400' : 'text-ok-400'}`}>
                       {late ? `${formatDuration(Math.abs(row.minutes_to_due ?? 0))} late` : `${formatDuration(row.minutes_to_due ?? 0)} left`}
                     </span>
-                    <Link to={`/tickets/${row.id}`} className="min-w-0 flex-1 truncate text-xs text-ink-200 hover:text-white">
+                    <Link to={`/tickets/${row.id}`} className="min-w-0 flex-1 truncate text-xs text-ink-200 hover:text-brand-600">
                       {row.code} · {row.title}
                     </Link>
                     <span className="shrink-0 text-[10px] text-ink-400">{row.assignee_name ?? 'unassigned'}</span>
@@ -141,14 +141,14 @@ export function ManagerDashboardPage() {
           <CardHeader title="Branch risk" subtitle="Breach rate per trade — where to spend the budget" />
           <ul className="space-y-2">
             {categories.slice(0, 6).map((row) => (
-              <li key={row.category} className="rounded-xl border border-ink-400/15 bg-white/3 px-3 py-2">
+              <li key={row.category} className="rounded-xl border border-ink-400/15 bg-ink-925 px-3 py-2">
                 <div className="flex items-center gap-2 text-xs">
                   <span aria-hidden>{row.icon}</span>
                   <span className="min-w-0 flex-1 truncate text-ink-200">{row.name}</span>
                   <span className="text-ink-400">{row.open} open</span>
                   <span className={`font-semibold ${row.breached_pct > 20 ? 'text-danger-400' : 'text-ink-300'}`}>{row.breached_pct}% late</span>
                 </div>
-                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/8">
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-ink-800">
                   <div className="h-full rounded-full bg-danger-500/70" style={{ width: `${Math.min(100, row.breached_pct)}%` }} />
                 </div>
               </li>
@@ -183,7 +183,7 @@ export function ManagerDashboardPage() {
               {technicians.map((tech) => (
                 <tr key={tech.id} className="text-ink-200">
                   <td className="py-2">
-                    <Link to={`/team/${tech.id}`} className="font-medium hover:text-white">{tech.name}</Link>
+                    <Link to={`/team/${tech.id}`} className="font-medium hover:text-brand-600">{tech.name}</Link>
                     {!tech.is_available ? <span className="ml-1.5 text-[10px] text-warn-400">off shift</span> : null}
                   </td>
                   <td className="py-2 text-ink-400">{tech.zone ?? '—'}</td>
@@ -191,7 +191,7 @@ export function ManagerDashboardPage() {
                   <td className="py-2">{tech.resolved}</td>
                   <td className="py-2 text-ink-400">{tech.avg_resolution_minutes == null ? '—' : formatDuration(tech.avg_resolution_minutes)}</td>
                   <td className="py-2">
-                    <div className="h-1 w-24 overflow-hidden rounded-full bg-white/8">
+                    <div className="h-1 w-24 overflow-hidden rounded-full bg-ink-800">
                       <div className="h-full rounded-full bg-brand-400" style={{ width: `${tech.utilisation_pct}%` }} />
                     </div>
                   </td>
@@ -206,9 +206,9 @@ export function ManagerDashboardPage() {
         <CardHeader title="Recent activity" subtitle="Latest workflow events you can see" />
         <ul className="space-y-2">
           {(data.activity ?? []).slice(0, 8).map((event) => (
-            <li key={event.id} className="flex items-center gap-2 rounded-xl border border-ink-400/12 bg-white/3 px-3 py-2 text-xs">
+            <li key={event.id} className="flex items-center gap-2 rounded-xl border border-ink-400/12 bg-ink-925 px-3 py-2 text-xs">
               <StatusPill status={event.status} />
-              <Link to={`/tickets/${event.ticket_id}`} className="min-w-0 flex-1 truncate text-ink-200 hover:text-white">
+              <Link to={`/tickets/${event.ticket_id}`} className="min-w-0 flex-1 truncate text-ink-200 hover:text-brand-600">
                 {titleCase(event.type.replace(/_/g, ' '))} · {event.title}
               </Link>
               <span className="shrink-0 text-[10px] text-ink-400">{relativeTime(event.created_at)}</span>

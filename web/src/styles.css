@@ -1,50 +1,56 @@
 @import 'tailwindcss';
 
 /* ---------------------------------------------------------------------------
-   FixFlow design tokens
-   A calm dark workspace: deep navy surfaces, indigo actions, cyan highlights.
-   Exposed as Tailwind v4 theme variables so utilities like `bg-ink-850`
-   and `text-brand-400` are generated for us.
+   FixFlow design tokens — warm light theme
+   A bright, paper-warm workspace: cream surfaces, white cards, coffee-brown
+   actions and amber highlights. The `ink` scale runs from paper (950) to
+   ink-black (100), so the same utility names keep their original roles.
 --------------------------------------------------------------------------- */
 @theme {
   --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
 
-  --color-ink-950: #05070f;
-  --color-ink-925: #080c18;
-  --color-ink-900: #0b1020;
-  --color-ink-850: #111730;
-  --color-ink-800: #172040;
-  --color-ink-750: #1d2850;
-  --color-ink-700: #263161;
-  --color-ink-600: #33407d;
-  --color-ink-500: #47539b;
-  --color-ink-400: #6b76b8;
-  --color-ink-300: #98a1d0;
-  --color-ink-200: #c4cae6;
-  --color-ink-100: #e8eaf7;
+  /* Paper → ink. 950 is the page, 900 is a white card, 100 is body copy. */
+  --color-ink-950: #f7f1e7;
+  --color-ink-925: #fbf7f0;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #f3ebdf;
+  --color-ink-800: #e9dfd0;
+  --color-ink-750: #ded1bf;
+  --color-ink-700: #cbbaa3;
+  --color-ink-600: #b6a48c;
+  --color-ink-500: #97846c;
+  --color-ink-400: #7b6a56;
+  --color-ink-300: #5d5041;
+  --color-ink-200: #41372c;
+  --color-ink-100: #241c14;
 
-  --color-brand-300: #a5b4fc;
-  --color-brand-400: #818cf8;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
+  /* Coffee — primary actions, links, focus. */
+  --color-brand-200: #e7cdb0;
+  --color-brand-300: #d3a87e;
+  --color-brand-400: #a06a37;
+  --color-brand-500: #8a5730;
+  --color-brand-600: #71452a;
+  --color-brand-700: #5a3620;
 
-  --color-accent-300: #67e8f9;
-  --color-accent-400: #22d3ee;
-  --color-accent-500: #06b6d4;
+  /* Amber — secondary highlights. */
+  --color-accent-300: #f0b366;
+  --color-accent-400: #d98f2b;
+  --color-accent-500: #b87a18;
 
-  --color-ok-400: #4ade80;
-  --color-ok-500: #22c55e;
-  --color-warn-400: #fbbf24;
-  --color-warn-500: #f59e0b;
-  --color-danger-400: #f87171;
-  --color-danger-500: #ef4444;
-  --color-info-400: #38bdf8;
-  --color-info-500: #0ea5e9;
+  --color-ok-100: #e6f0dd;
+  --color-ok-400: #4f8a45;
+  --color-ok-500: #3d7536;
+  --color-warn-100: #fdeecd;
+  --color-warn-400: #b9800f;
+  --color-warn-500: #9a6806;
+  --color-danger-400: #c04a37;
+  --color-danger-500: #a53a29;
+  --color-info-400: #2f7fae;
+  --color-info-500: #22688f;
 
   --radius-xl2: 1.25rem;
-  --shadow-glow: 0 0 0 1px rgba(99, 102, 241, 0.28), 0 18px 45px -20px rgba(99, 102, 241, 0.55);
+  --shadow-glow: 0 0 0 1px rgba(138, 87, 48, 0.22), 0 18px 45px -22px rgba(138, 87, 48, 0.4);
 }
 
 @layer base {
@@ -66,7 +72,7 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Subtle ambient wash so large dark areas don't look flat. */
+  /* Soft warm daylight so the cream background never looks flat. */
   body::before {
     content: '';
     position: fixed;
@@ -74,13 +80,14 @@
     pointer-events: none;
     z-index: 0;
     background:
-      radial-gradient(900px 500px at 12% -8%, rgba(99, 102, 241, 0.18), transparent 60%),
-      radial-gradient(800px 420px at 100% 0%, rgba(34, 211, 238, 0.12), transparent 55%),
-      radial-gradient(700px 500px at 50% 110%, rgba(79, 70, 229, 0.12), transparent 60%);
+      radial-gradient(900px 500px at 10% -10%, rgba(217, 143, 43, 0.13), transparent 60%),
+      radial-gradient(820px 460px at 100% 0%, rgba(160, 106, 55, 0.1), transparent 55%),
+      radial-gradient(760px 520px at 50% 112%, rgba(138, 87, 48, 0.08), transparent 60%);
   }
 
   ::selection {
-    background: rgba(99, 102, 241, 0.4);
+    background: rgba(217, 143, 43, 0.32);
+    color: var(--color-ink-100);
   }
 
   input,
@@ -98,49 +105,47 @@
 
 @layer components {
   .surface {
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)),
-      var(--color-ink-900);
-    border: 1px solid rgba(152, 161, 208, 0.14);
+    background: var(--color-ink-900);
+    border: 1px solid rgba(123, 106, 86, 0.16);
     border-radius: var(--radius-xl2);
-    backdrop-filter: blur(14px);
+    box-shadow: 0 1px 2px rgba(90, 54, 32, 0.05);
   }
 
   .surface-raised {
-    box-shadow: 0 24px 60px -32px rgba(3, 6, 20, 0.95);
+    box-shadow: 0 26px 60px -34px rgba(90, 54, 32, 0.42), 0 2px 6px -2px rgba(90, 54, 32, 0.08);
   }
 
   .hairline {
-    border-color: rgba(152, 161, 208, 0.14);
+    border-color: rgba(123, 106, 86, 0.16);
   }
 
   .field {
     width: 100%;
     border-radius: 0.85rem;
-    border: 1px solid rgba(152, 161, 208, 0.18);
-    background: rgba(8, 12, 24, 0.72);
+    border: 1px solid rgba(123, 106, 86, 0.24);
+    background: #fffefb;
     padding: 0.62rem 0.85rem;
     color: var(--color-ink-100);
     transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
   }
 
   .field::placeholder {
-    color: rgba(152, 161, 208, 0.6);
+    color: rgba(123, 106, 86, 0.62);
   }
 
   .field:hover {
-    border-color: rgba(152, 161, 208, 0.3);
+    border-color: rgba(123, 106, 86, 0.42);
   }
 
   .field:focus {
     outline: none;
-    border-color: var(--color-brand-500);
-    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.16);
-    background: rgba(11, 16, 32, 0.9);
+    border-color: var(--color-brand-400);
+    box-shadow: 0 0 0 4px rgba(217, 143, 43, 0.18);
+    background: #ffffff;
   }
 
   .field:disabled {
-    opacity: 0.55;
+    opacity: 0.6;
     cursor: not-allowed;
   }
 
@@ -149,7 +154,7 @@
     align-items: center;
     gap: 0.35rem;
     border-radius: 999px;
-    border: 1px solid rgba(152, 161, 208, 0.18);
+    border: 1px solid rgba(123, 106, 86, 0.22);
     padding: 0.2rem 0.6rem;
     font-size: 0.72rem;
     font-weight: 600;
@@ -159,7 +164,7 @@
 
   .scroll-slim {
     scrollbar-width: thin;
-    scrollbar-color: rgba(152, 161, 208, 0.35) transparent;
+    scrollbar-color: rgba(123, 106, 86, 0.32) transparent;
   }
 
   .scroll-slim::-webkit-scrollbar {
@@ -172,14 +177,14 @@
   }
 
   .scroll-slim::-webkit-scrollbar-thumb {
-    background: rgba(152, 161, 208, 0.28);
+    background: rgba(123, 106, 86, 0.28);
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: content-box;
   }
 
   .scroll-slim::-webkit-scrollbar-thumb:hover {
-    background: rgba(152, 161, 208, 0.5);
+    background: rgba(123, 106, 86, 0.48);
     background-clip: content-box;
   }
 
@@ -196,13 +201,13 @@
   }
 
   .nav-link:hover {
-    background: rgba(99, 102, 241, 0.1);
+    background: rgba(217, 143, 43, 0.12);
     color: var(--color-ink-100);
   }
 
   .nav-link[data-active='true'] {
-    background: linear-gradient(90deg, rgba(99, 102, 241, 0.24), rgba(99, 102, 241, 0.06));
-    color: white;
+    background: linear-gradient(90deg, rgba(217, 143, 43, 0.24), rgba(217, 143, 43, 0.06));
+    color: var(--color-brand-700);
     box-shadow: inset 2px 0 0 var(--color-brand-400);
   }
 }
@@ -221,7 +226,7 @@
   }
 
   .animate-shimmer {
-    background: linear-gradient(90deg, rgba(152, 161, 208, 0.06), rgba(152, 161, 208, 0.16), rgba(152, 161, 208, 0.06));
+    background: linear-gradient(90deg, rgba(123, 106, 86, 0.07), rgba(123, 106, 86, 0.16), rgba(123, 106, 86, 0.07));
     background-size: 200% 100%;
     animation: shimmer 1.4s linear infinite;
   }
@@ -231,7 +236,7 @@
     position: absolute;
     inset: 0;
     border-radius: 999px;
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7);
+    box-shadow: 0 0 0 0 rgba(79, 138, 69, 0.7);
     animation: ripple 2s ease-out infinite;
   }
 }
@@ -278,13 +283,13 @@
 
 @keyframes ripple {
   0% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6);
+    box-shadow: 0 0 0 0 rgba(79, 138, 69, 0.55);
   }
   70% {
-    box-shadow: 0 0 0 8px rgba(74, 222, 128, 0);
+    box-shadow: 0 0 0 8px rgba(79, 138, 69, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
+    box-shadow: 0 0 0 0 rgba(79, 138, 69, 0);
   }
 }
 

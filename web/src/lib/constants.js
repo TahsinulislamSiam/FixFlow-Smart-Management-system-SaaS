@@ -71,7 +71,7 @@ export const CATEGORY_ICONS = {
 
 export const TONE_CLASSES = {
   neutral: 'border-ink-500/30 bg-ink-500/10 text-ink-200',
-  brand: 'border-brand-400/40 bg-brand-500/15 text-brand-300',
+  brand: 'border-brand-400/40 bg-brand-500/12 text-brand-600',
   info: 'border-info-400/35 bg-info-500/12 text-info-400',
   ok: 'border-ok-400/35 bg-ok-500/12 text-ok-400',
   warn: 'border-warn-400/40 bg-warn-500/14 text-warn-400',
@@ -89,12 +89,25 @@ export const TONE_SOLID = {
 
 /** Hex equivalents — needed by chart libraries which can't read Tailwind classes. */
 export const TONE_HEX = {
-  neutral: '#6b76b8',
-  brand: '#6366f1',
-  info: '#0ea5e9',
-  ok: '#22c55e',
-  warn: '#f59e0b',
-  danger: '#ef4444',
+  neutral: '#7b6a56',
+  brand: '#8a5730',
+  info: '#22688f',
+  ok: '#3d7536',
+  warn: '#9a6806',
+  danger: '#a53a29',
 };
 
-export const CHART_COLORS = ['#6366f1', '#22d3ee', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#0ea5e9', '#84cc16', '#ec4899', '#f97316', '#14b8a6', '#94a3b8'];
+export const CHART_COLORS = [
+  '#8a5730',
+  '#d98f2b',
+  '#4f8a45',
+  '#2f7fae',
+  '#b8442f',
+  '#8c5aa8',
+  '#3f7f5f',
+  '#a1743a',
+  '#c2586f',
+  '#5d8f8a',
+  '#7a6a56',
+  '#b6a48c',
+];

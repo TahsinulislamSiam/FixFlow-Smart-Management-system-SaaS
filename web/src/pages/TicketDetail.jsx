@@ -69,7 +69,7 @@ function Timeline({ events = [] }) {
           <span className="absolute top-0.5 -left-5 flex h-4 w-4 items-center justify-center rounded-full border border-ink-400/30 bg-ink-900 text-[10px]">
             <EventIcon type={event.type} />
           </span>
-          <div className="rounded-xl border border-ink-400/12 bg-white/[0.02] p-2.5">
+          <div className="rounded-xl border border-ink-400/12 bg-ink-925 p-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-semibold tracking-wide text-ink-300 uppercase">
                 {EVENT_META[event.type]?.label ?? titleCase(event.type)}
@@ -153,7 +153,7 @@ function AssignmentPanel({ ticket, owner }) {
     <Card>
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-white">Assignment</h2>
+          <h2 className="text-sm font-semibold text-ink-100">Assignment</h2>
           <p className="mt-0.5 text-[11px] text-ink-400">Skill · workload · zone aware routing</p>
         </div>
         {ticket.assignee ? (
@@ -276,7 +276,7 @@ function StatusActions({ ticket, owner }) {
     <Card>
       <div className="mb-3 flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-white">Status</h2>
+          <h2 className="text-sm font-semibold text-ink-100">Status</h2>
           <p className="mt-0.5 text-[11px] text-ink-400">Current: {STATUS_META[ticket.status]?.label}</p>
         </div>
         <StatusPill status={ticket.status} />
@@ -499,7 +499,7 @@ export function TicketDetailPage() {
         <div className="absolute -top-20 -right-10 h-52 w-52 rounded-full bg-brand-500/10 blur-3xl" aria-hidden />
         <div className="relative">
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => navigate(-1)} className="rounded-lg px-2 py-1 text-xs text-ink-400 transition hover:bg-white/5 hover:text-ink-200">
+            <button onClick={() => navigate(-1)} className="rounded-lg px-2 py-1 text-xs text-ink-400 transition hover:bg-ink-800 hover:text-ink-200">
               ← Back
             </button>
             <span className="font-mono text-xs text-ink-400">{ticket.code}</span>
@@ -510,7 +510,7 @@ export function TicketDetailPage() {
           </div>
 
           <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-            <h1 className="max-w-3xl text-xl leading-snug font-bold tracking-tight text-white sm:text-2xl">{ticket.title}</h1>
+            <h1 className="max-w-3xl text-xl leading-snug font-bold tracking-tight text-ink-100 sm:text-2xl">{ticket.title}</h1>
             <div className="flex flex-wrap gap-2">
               {canEdit ? (
                 <Button variant="secondary" size="sm" onClick={openEdit}>
@@ -664,7 +664,7 @@ export function TicketDetailPage() {
                       {comment.is_internal ? <Pill tone="warn">Internal note</Pill> : null}
                       <span className="ml-auto text-[10px] text-ink-500">{relativeTime(comment.created_at)}</span>
                     </div>
-                    <p className={cx('mt-2 text-sm leading-relaxed whitespace-pre-wrap', comment.is_internal ? 'text-warn-100/90 text-ink-200' : 'text-ink-200')}>
+                    <p className={cx('mt-2 text-sm leading-relaxed whitespace-pre-wrap', comment.is_internal ? 'text-warn-400 text-ink-200' : 'text-ink-200')}>
                       {comment.body}
                     </p>
                   </div>

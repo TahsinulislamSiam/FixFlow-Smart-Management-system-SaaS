@@ -124,7 +124,7 @@ export function SettingsPage() {
         <Pill tone="brand">
           <CogIcon size={13} /> Account settings
         </Pill>
-        <h1 className="mt-3 text-xl font-bold tracking-tight text-white sm:text-2xl">Profile & preferences</h1>
+        <h1 className="mt-3 text-xl font-bold tracking-tight text-ink-100 sm:text-2xl">Profile & preferences</h1>
         <p className="mt-1 max-w-2xl text-sm text-ink-300">
           Your contact details, security and — for technicians — the skills and availability that feed smart assignment.
         </p>
@@ -242,8 +242,8 @@ export function SettingsPage() {
                             className={cx(
                               'rounded-xl border px-2.5 py-1.5 text-xs font-medium transition',
                               active
-                                ? 'border-brand-400/60 bg-brand-500/20 text-brand-200'
-                                : 'border-ink-400/20 bg-white/4 text-ink-300 hover:border-brand-400/35',
+                                ? 'border-brand-400/60 bg-brand-500/20 text-brand-700'
+                                : 'border-ink-400/20 bg-ink-850 text-ink-300 hover:border-brand-400/35',
                             )}
                           >
                             <span aria-hidden className="mr-1">
@@ -274,7 +274,7 @@ export function SettingsPage() {
             <div className="flex items-center gap-3">
               <Avatar user={user} size={52} />
               <div className="min-w-0">
-                <p className="truncate text-base font-semibold text-white">{user?.name}</p>
+                <p className="truncate text-base font-semibold text-ink-100">{user?.name}</p>
                 <Pill tone={ROLE_META[user?.role]?.tone ?? 'neutral'} className="mt-1">
                   {ROLE_META[user?.role]?.label ?? user?.role}
                 </Pill>
@@ -322,7 +322,7 @@ export function SettingsPage() {
             <CardHeader title="Your demo password" icon="🔑" />
             <p className="text-xs leading-relaxed text-ink-300">
               The seed accounts share the strength of the demo password{' '}
-              <code className="rounded-md border border-ink-400/20 bg-ink-925 px-1.5 py-0.5 font-mono text-[11px] text-brand-300">
+              <code className="rounded-md border border-ink-400/20 bg-ink-925 px-1.5 py-0.5 font-mono text-[11px] text-brand-600">
                 FixFlow123!
               </code>
               . Change it here if you want a persona-specific one.

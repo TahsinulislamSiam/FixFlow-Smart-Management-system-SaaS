@@ -60,7 +60,7 @@ export function AiInsight({ analysis, loading = false, className, variant = 'ful
         {analysis.source === 'llm' ? <Pill tone="ok">LLM + heuristics</Pill> : <Pill tone="neutral">Offline model</Pill>}
       </div>
 
-      <h3 className="mt-3 text-lg font-semibold text-white">{analysis.category_label ?? titleCase(analysis.category)}</h3>
+      <h3 className="mt-3 text-lg font-semibold text-ink-100">{analysis.category_label ?? titleCase(analysis.category)}</h3>
       <p className="mt-1 text-xs leading-relaxed text-ink-300">{analysis.summary}</p>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -130,7 +130,7 @@ export function AiInsight({ analysis, loading = false, className, variant = 'ful
                 {analysis.suggested_actions.map((action, index) => (
                   <li key={action} className="flex gap-2 text-[11px] leading-relaxed text-ink-300">
                     <span
-                      className="mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white"
+                      className="mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-ink-100"
                       style={{ background: TONE_HEX.brand }}
                     >
                       {index + 1}

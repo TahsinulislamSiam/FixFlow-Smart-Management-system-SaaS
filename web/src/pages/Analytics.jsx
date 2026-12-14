@@ -56,8 +56,8 @@ function PriorityHeatmap({ matrix = {}, categories = [] }) {
                     <div
                       className="flex h-9 items-center justify-center rounded-lg text-xs font-semibold transition"
                       style={{
-                        background: count ? `rgba(99,102,241,${0.14 + 0.62 * share})` : 'rgba(255,255,255,0.025)',
-                        color: count ? (share > 0.55 ? '#ffffff' : '#cdd2ef') : '#3d4266',
+                        background: count ? `rgba(138,87,48,${0.12 + 0.68 * share})` : 'rgba(123,106,86,0.06)',
+                        color: count ? (share > 0.5 ? '#ffffff' : '#f7f1e7') : '#b6a48c',
                       }}
                       title={`${count} ${category.name} · ${PRIORITY_META[priority].label}`}
                     >
@@ -174,7 +174,7 @@ function SlaTable({ rows = [] }) {
           {rows.slice(0, 15).map((row) => (
             <tr key={row.id}>
               <td className="py-2.5 pr-4">
-                <Link to={`/tickets/${row.id}`} className="font-mono text-xs text-brand-300 hover:text-brand-200">
+                <Link to={`/tickets/${row.id}`} className="font-mono text-xs text-brand-600 hover:text-brand-700">
                   {row.code}
                 </Link>
               </td>
@@ -283,7 +283,7 @@ export function AnalyticsPage() {
               </Pill>
               <Pill tone="neutral">Manager view</Pill>
             </div>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-[1.75rem]">Maintenance intelligence</h1>
+            <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink-100 sm:text-[1.75rem]">Maintenance intelligence</h1>
             <p className="mt-1 max-w-2xl text-sm text-ink-300">
               Demand, performance and risk across the estate — every number derived live from the ticket log.
             </p>
@@ -336,11 +336,11 @@ export function AnalyticsPage() {
           {statusChart.length ? <StatusDonut data={statusChart} height={230} /> : <EmptyState icon="📊" title="No tickets yet" />}
           <div className="mt-2 grid grid-cols-3 gap-2">
             <div className="rounded-xl border border-ink-400/14 p-2 text-center">
-              <p className="text-base leading-none font-semibold text-white">{overview.totals.resolved}</p>
+              <p className="text-base leading-none font-semibold text-ink-100">{overview.totals.resolved}</p>
               <p className="mt-1 text-[9px] tracking-wide text-ink-400 uppercase">resolved</p>
             </div>
             <div className="rounded-xl border border-ink-400/14 p-2 text-center">
-              <p className="text-base leading-none font-semibold text-white">{overview.totals.created_today}</p>
+              <p className="text-base leading-none font-semibold text-ink-100">{overview.totals.created_today}</p>
               <p className="mt-1 text-[9px] tracking-wide text-ink-400 uppercase">today</p>
             </div>
             <div className="rounded-xl border border-ink-400/14 p-2 text-center">
@@ -370,7 +370,7 @@ export function AnalyticsPage() {
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded-xl border border-ink-400/14 bg-ink-925/40 p-2.5 text-center">
-                <p className="text-lg leading-none font-semibold text-white">{perf.ai_auto_prioritised}</p>
+                <p className="text-lg leading-none font-semibold text-ink-100">{perf.ai_auto_prioritised}</p>
                 <p className="mt-1 text-[9px] tracking-wide text-ink-400 uppercase">auto-prioritised</p>
               </div>
               <div className="rounded-xl border border-ink-400/14 bg-ink-925/40 p-2.5 text-center">
@@ -378,7 +378,7 @@ export function AnalyticsPage() {
                 <p className="mt-1 text-[9px] tracking-wide text-ink-400 uppercase">flags open</p>
               </div>
               <div className="rounded-xl border border-ink-400/14 bg-ink-925/40 p-2.5 text-center">
-                <p className="text-lg leading-none font-semibold text-white">{formatDuration(perf.avg_first_response_minutes)}</p>
+                <p className="text-lg leading-none font-semibold text-ink-100">{formatDuration(perf.avg_first_response_minutes)}</p>
                 <p className="mt-1 text-[9px] tracking-wide text-ink-400 uppercase">avg response</p>
               </div>
             </div>

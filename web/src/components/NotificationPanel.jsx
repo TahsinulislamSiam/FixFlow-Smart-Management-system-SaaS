@@ -27,7 +27,7 @@ export function NotificationPanel({ open, onClose, notifications }) {
       >
         <header className="flex items-center justify-between gap-2 border-b border-ink-400/15 p-4">
           <div>
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-100">
               Notifications
               {unread > 0 ? <Pill tone="danger">{unread} new</Pill> : null}
             </h2>
@@ -61,7 +61,7 @@ export function NotificationPanel({ open, onClose, notifications }) {
                   key={item.id}
                   className={cx(
                     'group rounded-xl border p-3 transition',
-                    item.is_read ? 'border-ink-400/12 bg-white/2' : 'border-brand-400/30 bg-brand-500/8',
+                    item.is_read ? 'border-ink-400/12 bg-ink-925' : 'border-brand-400/30 bg-brand-500/8',
                   )}
                 >
                   <div className="flex items-start gap-3">
@@ -85,7 +85,7 @@ export function NotificationPanel({ open, onClose, notifications }) {
                               markRead(item.id);
                               onClose?.();
                             }}
-                            className="text-[11px] font-semibold text-brand-300 hover:text-brand-200"
+                            className="text-[11px] font-semibold text-brand-600 hover:text-brand-700"
                           >
                             Open ticket →
                           </Link>
@@ -117,7 +117,7 @@ export function NotificationPanel({ open, onClose, notifications }) {
 
         <footer className="border-t border-ink-400/15 p-3">
           <div className="flex items-center gap-2 text-[11px] text-ink-400">
-            <Avatar user={{ name: 'FixFlow', avatar_color: '#22d3ee' }} size={20} ring={false} />
+            <Avatar user={{ name: 'FixFlow', avatar_color: '#d98f2b' }} size={20} ring={false} />
             Delivered instantly over websockets
           </div>
         </footer>
